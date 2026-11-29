@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#e0f2fe" />
+<title>Buff Shield Challenge — บัฟชีลด์ เกราะคุณธรรมเด็กไทย</title>
+<!--
+  ============================================================================
+  Buff Shield Challenge (บัฟชีลด์ เกราะคุณธรรมเด็กไทย) — โมดูล 1: Frontend Web App
+  ----------------------------------------------------------------------------
+  ไฟล์เดียวจบ (Single-page) สำหรับโฮสต์ส่วนกลางจุดเดียวบน GitHub Pages / Cloudflare Pages
+  ใช้งานผ่านพารามิเตอร์ใน URL:
+    ?api=<GAS_URL ของโรงเรียน>   → เชื่อม School Node (ถ้าไม่มี = Demo Mode)
+    ?hub=<GAS_URL ส่วนกลาง สพฐ.> → เชื่อม OBEC Central Hub (โหมด สพฐ.)
+    ?liff=<LIFF_ID>              → (ไม่บังคับ) ปกติอ่านจากแท็บ Config ของโรงเรียน
+    ?qr=<QR_TOKEN>               → ล็อกอินนักเรียนอัตโนมัติจากบัตร QR
+    ?mode=student|parent|teacher|obec → เปิดหน้าล็อกอินของบทบาทนั้นทันที
+    ?api=reset                   → ล้างการเชื่อมต่อที่จำไว้ในเครื่อง
+  ระบบจะจำค่า api/hub ไว้ในเครื่อง (localStorage) — แท็บเล็ตห้องเรียนตั้งครั้งเดียวใช้ได้ตลอด
+  ============================================================================
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ======================= 1) ธีม Luminous Crystal Glassmorphism ======================= */
+:root{
+  --bg: linear-gradient(135deg,#e0f2fe 0%,#f3e8ff 45%,#ecfdf5 100%);
+  --glass: rgba(255,255,255,.72); --glass-strong: rgba(255,255,255,.9); --glass-border: rgba(255,255,255,.8);
+  --shadow: 0 12px 32px rgba(30,58,138,.10); --text:#0f172a; --sub:#475569; --muted:#94a3b8;
+  --primary:#2563eb; --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --line:#e2e8f0;
+  --r-lg:24px; --r-md:16px; --safe-b: env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Prompt',system-ui,-apple-system,sans-serif}
+html,body{min-height:100%}
+body{background:var(--bg);background-attachment:fixed;color:var(--text);overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* แถบบนสุด */
+.top-bar{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(255,255,255,.9);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 4px 20px rgba(15,23,42,.06)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1rem;white-space:nowrap}
+.brand b{background:linear-gradient(90deg,#1d4ed8,#7c3aed,#059669);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.top-right{display:flex;align-items:center;gap:8px;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:rgba(226,232,240,.7);color:var(--sub);max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-demo{background:#fef3c7;color:#92400e;flex:none}
+@media(max-width:480px){#school-chip{max-width:30vw}.brand b{display:none}}
+.demo-banner{background:linear-gradient(90deg,#fef3c7,#fde68a);color:#78350f;font-size:.8rem;padding:8px 16px;text-align:center}
+.demo-banner code{background:rgba(255,255,255,.6);padding:1px 6px;border-radius:6px}
+
+.glass{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1.5px solid var(--glass-border);border-radius:var(--r-lg);box-shadow:var(--shadow)}
+.screen{display:none;padding:20px 14px 40px;animation:fadeIn .3s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.wrap-sm{max-width:460px;margin:0 auto}.wrap-md{max-width:960px;margin:0 auto}.wrap-lg{max-width:1240px;margin:0 auto}
+h2{font-size:1.2rem}h3{font-size:1rem}
+.muted{color:var(--sub);font-size:.82rem}.tiny{font-size:.72rem;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.stack>*+*{margin-top:12px}
+.pad{padding:16px}
+
+/* ปุ่ม */
+.btn{border:none;border-radius:14px;padding:11px 16px;font-weight:600;font-size:.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .15s,box-shadow .2s,opacity .2s;min-height:44px}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.28)}
+.btn-success{background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 6px 16px rgba(16,185,129,.28)}
+.btn-warning{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff}
+.btn-danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff}
+.btn-line{background:#06c755;color:#fff;box-shadow:0 6px 16px rgba(6,199,85,.28)}
+.btn-outline{background:rgba(255,255,255,.88);color:#1e293b;border:1.5px solid #cbd5e1}
+.btn-ghost{background:transparent;color:var(--sub);min-height:36px;padding:6px 10px}
+.btn-sm{padding:6px 12px;font-size:.8rem;border-radius:10px;min-height:34px}
+.btn-block{width:100%}
+
+input[type=text],input[type=url],input[type=password],input[type=number],select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid #cbd5e1;background:rgba(255,255,255,.95);font-size:.9rem;outline:none;font-family:inherit}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+label.lb{display:block;font-size:.8rem;font-weight:700;margin-bottom:4px}
+
+.tag{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.tag-core{background:#dbeafe;color:#1d4ed8}.tag-local{background:#fef3c7;color:#b45309}.tag-done{background:#d1fae5;color:#047857}
+.tag-pending{background:#ede9fe;color:#6d28d9}.tag-return{background:#fee2e2;color:#b91c1c}.tag-draft{background:#fef3c7;color:#92400e}
+
+/* ======================= 2) หน้าแรก / ล็อกอิน ======================= */
+.hero{text-align:center;padding:18px 8px 6px}
+.hero .logo{font-size:3.2rem;filter:drop-shadow(0 6px 14px rgba(59,130,246,.35));animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+.hero h1{font-size:1.35rem;font-weight:800;margin-top:6px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.role-card{border:none;cursor:pointer;padding:18px 10px;border-radius:22px;background:rgba(255,255,255,.85);border:2px solid #fff;box-shadow:var(--shadow);text-align:center;transition:transform .2s}
+.role-card:hover{transform:translateY(-3px)}
+.role-card .ico{font-size:2.6rem;display:block}.role-card b{display:block;margin-top:4px}.role-card span{font-size:.72rem;color:var(--sub)}
+.seg{display:flex;background:rgba(226,232,240,.7);padding:4px;border-radius:999px;gap:4px;margin-bottom:14px}
+.seg button{flex:1;border:none;background:transparent;padding:9px 10px;border-radius:999px;font-weight:600;font-size:.86rem;color:var(--sub);cursor:pointer}
+.seg button.on{background:#fff;color:var(--primary);box-shadow:0 4px 12px rgba(37,99,235,.18)}
+.scan-box{position:relative;border-radius:20px;overflow:hidden;background:#0f172a;aspect-ratio:1/1;max-width:320px;margin:0 auto}
+.scan-box video{width:100%;height:100%;object-fit:cover}
+.scan-box .frame{position:absolute;inset:18%;border:4px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 999px rgba(15,23,42,.35)}
+.scan-box .hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#fff;font-size:.8rem}
+.tile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{border:2px solid #fff;background:rgba(255,255,255,.88);border-radius:18px;padding:12px 6px;text-align:center;cursor:pointer;font-weight:600;font-size:.82rem;box-shadow:0 4px 12px rgba(15,23,42,.05)}
+.tile .big{font-size:2.2rem;display:block;line-height:1.2}
+.tile.on{border-color:var(--primary);background:#eff6ff;transform:scale(1.04)}
+.pin-dots{display:flex;justify-content:center;gap:12px;margin:12px 0}
+.pin-dots i{width:16px;height:16px;border-radius:50%;background:#e2e8f0;border:2px solid #cbd5e1}
+.pin-dots i.f{background:var(--primary);border-color:var(--primary)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto}
+.keypad button{border:none;border-radius:18px;background:rgba(255,255,255,.92);font-size:1.4rem;font-weight:700;padding:14px 0;cursor:pointer;box-shadow:0 4px 10px rgba(15,23,42,.06)}
+.keypad button:active{background:#dbeafe}
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.78rem;margin:16px 0}
+.divider:before,.divider:after{content:"";flex:1;height:1px;background:#cbd5e1}
+
+/* ======================= 3) โหมดนักเรียน (Mobile-First) ======================= */
+.st-shell{max-width:480px;margin:0 auto;padding-bottom:calc(90px + var(--safe-b))}
+.st-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 12px}
+.who{display:flex;align-items:center;gap:10px;min-width:0}
+.mini-av{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#bae6fd,#ddd6fe);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 4px 10px rgba(59,130,246,.2);overflow:hidden;flex:none}
+.rank{padding:6px 12px;border-radius:999px;font-size:.78rem;font-weight:700;background:linear-gradient(135deg,#fef08a,#f59e0b);color:#78350f;box-shadow:0 4px 10px rgba(245,158,11,.25);white-space:nowrap}
+.st-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(8px + var(--safe-b));max-width:480px;margin:0 auto;border-radius:22px 22px 0 0;box-shadow:0 -6px 20px rgba(15,23,42,.06)}
+.st-nav button{border:none;background:transparent;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:.72rem;font-weight:600;color:#64748b;cursor:pointer;padding:6px 2px;border-radius:14px}
+.st-nav .ico{font-size:1.45rem}.st-nav button.on{color:var(--primary);background:rgba(219,234,254,.7)}
+.shield-stage{text-align:center;padding:14px 10px}
+.shield-svg{width:min(300px,82vw);margin:0 auto}
+.gem{cursor:pointer;transition:transform .2s;transform-box:fill-box;transform-origin:center}
+.gem:hover{transform:scale(1.12)}
+.gem.off{filter:grayscale(1) opacity(.45)}
+.gem.on{filter:drop-shadow(0 0 7px rgba(255,255,255,.95))}
+.gem.on .sparkle{animation:twinkle 2.4s infinite}
+@keyframes twinkle{50%{opacity:.2}}
+.rainbow{animation:rainbow 3s infinite alternate}
+@keyframes rainbow{0%{filter:drop-shadow(0 0 14px rgba(250,204,21,.75))}50%{filter:drop-shadow(0 0 22px rgba(56,189,248,.8))}100%{filter:drop-shadow(0 0 22px rgba(168,85,247,.8))}}
+.pbar{background:rgba(226,232,240,.85);border-radius:999px;height:14px;overflow:hidden;margin:8px 0 2px}
+.pbar>div{height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399);transition:width .6s ease}
+.q-card{background:rgba(255,255,255,.88);border:1.5px solid #fff;border-radius:18px;padding:12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.q-ico{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.7rem;flex:none}
+.q-body{flex:1;min-width:0}.q-title{font-weight:700;font-size:.92rem}.q-desc{font-size:.76rem;color:#64748b}
+.buff-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.buff{background:rgba(255,255,255,.9);border:2px solid #e2e8f0;border-radius:18px;padding:14px 8px;text-align:center;cursor:pointer;transition:all .2s}
+.buff .big{font-size:2.1rem;display:block}
+.buff.done{background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-color:#10b981}
+.buff.bad.done{background:linear-gradient(135deg,#fef2f2,#fee2e2);border-color:#f87171}
+.av-stage{background:radial-gradient(circle at 50% 40%,#fff,#e0f2fe 65%,#ede9fe);border-radius:24px;padding:14px;text-align:center;border:2px solid #fff;margin-bottom:12px}
+.pick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.pick{background:rgba(255,255,255,.9);border:2px solid transparent;border-radius:14px;padding:8px 2px;text-align:center;cursor:pointer;font-size:.68rem;font-weight:600}
+.pick .big{font-size:1.5rem;display:block}
+.pick.on{border-color:var(--primary);background:#eff6ff}.pick.lock{opacity:.45}
+.notice{border-radius:16px;padding:10px 12px;font-size:.8rem;display:flex;gap:8px;align-items:flex-start}
+.notice-warn{background:#fef3c7;color:#92400e}.notice-info{background:#e0f2fe;color:#075985}.notice-ok{background:#d1fae5;color:#065f46}
+
+/* ======================= 4) ครู / ผู้ปกครอง / สพฐ. ======================= */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tabs button{border:none;padding:9px 16px;border-radius:12px;background:rgba(255,255,255,.78);color:var(--sub);font-weight:600;cursor:pointer;font-size:.86rem}
+.tabs button.on{background:var(--primary);color:#fff;box-shadow:0 6px 14px rgba(37,99,235,.25)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:.72rem;margin-left:4px}
+.rv-card{background:rgba(255,255,255,.92);border-radius:18px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:96px 1fr;gap:12px;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.rv-img{width:96px;height:96px;border-radius:14px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:2rem;cursor:zoom-in}
+.rv-img img{width:100%;height:100%;object-fit:cover}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.table-wrap{overflow-x:auto;border-radius:16px;background:rgba(255,255,255,.92)}
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f1f5f9;font-weight:700;color:#334155;position:sticky;top:0}
+td.c,th.c{text-align:center}
+.lv{display:inline-block;min-width:26px;padding:2px 6px;border-radius:8px;font-weight:700;text-align:center}
+.lv3{background:#d1fae5;color:#047857}.lv2{background:#dbeafe;color:#1d4ed8}.lv1{background:#fef3c7;color:#b45309}.lv0{background:#f1f5f9;color:#94a3b8}
+.switch{position:relative;width:46px;height:26px;border-radius:999px;background:#cbd5e1;border:none;cursor:pointer;transition:background .2s}
+.switch:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on{background:var(--success)}.switch.on:after{left:23px}
+.safeguard{background:linear-gradient(90deg,rgba(16,185,129,.14),rgba(59,130,246,.14));border:1.5px solid rgba(16,185,129,.35);border-radius:16px;padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;font-size:.84rem;color:#065f46}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:rgba(255,255,255,.9);border-radius:20px;padding:16px;border:1.5px solid #fff;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+.kpi .v{font-size:1.75rem;font-weight:800;color:#1e3a8a;margin-top:2px}.kpi .l{font-size:.8rem;color:#64748b;font-weight:600}
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+@media(max-width:860px){.charts{grid-template-columns:1fr}}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:.82rem}
+.bar-label{width:170px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;background:#e2e8f0;height:14px;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;transition:width .5s}
+.bar-val{width:70px;text-align:right;font-weight:700}
+.qb-grid{display:grid;grid-template-columns:1fr 1.7fr;gap:16px}
+@media(max-width:860px){.qb-grid{grid-template-columns:1fr}}
+
+/* ======================= 5) Modal / Toast / Loader / Confetti ======================= */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center;z-index:200;padding:12px}
+.modal.open{display:flex}
+@media(min-width:600px){.modal{align-items:center}}
+.modal-card{background:#fff;border-radius:24px;max-width:440px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,.25);max-height:92vh;overflow-y:auto;animation:fadeIn .25s}
+.emoji-row{display:flex;gap:6px;margin:6px 0 12px}
+.emoji-row button{flex:1;font-size:1.6rem;padding:8px 0;border-radius:14px;border:2px solid #e2e8f0;background:#f8fafc;cursor:pointer}
+.emoji-row button.on{border-color:var(--primary);background:#eff6ff;transform:scale(1.08)}
+.photo-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed #93c5fd;border-radius:18px;padding:14px;background:#f8fafc;cursor:pointer;text-align:center;min-height:120px}
+.photo-drop img{max-width:100%;max-height:220px;border-radius:12px}
+.vm-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:6px 0 10px}
+.vm-grid button{border:2px solid #e2e8f0;background:#f8fafc;border-radius:14px;padding:8px 4px;font-size:.72rem;font-weight:600;cursor:pointer}
+.vm-grid button .big{font-size:1.4rem;display:block}
+.vm-grid button.on{border-color:var(--primary);background:#eff6ff}
+.toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translate(-50%,16px);background:#0f172a;color:#fff;padding:12px 18px;border-radius:14px;font-size:.88rem;font-weight:500;box-shadow:0 12px 30px rgba(0,0,0,.22);z-index:400;opacity:0;pointer-events:none;transition:all .3s;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.loader{position:fixed;inset:0;z-index:350;display:none;align-items:center;justify-content:center;background:rgba(255,255,255,.45);backdrop-filter:blur(3px)}
+.loader.show{display:flex}
+.spin{width:54px;height:54px;border-radius:50%;border:5px solid #dbeafe;border-top-color:var(--primary);animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:500;overflow:hidden}
+.confetti span{position:absolute;top:-40px;font-size:1.6rem;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}
+.empty{text-align:center;padding:30px 10px;color:#64748b}
+.empty .big{font-size:2.6rem;display:block}
+</style>
+</head>
+<body>
+
+<!-- ============================ แถบบน ============================ -->
+<header class="top-bar">
+  <div class="brand"><span style="font-size:1.4rem">🛡️</span><b>Buff Shield</b></div>
+  <div class="top-right">
+    <span class="chip" id="school-chip">กำลังเชื่อมต่อ…</span>
+    <span class="chip chip-demo" id="demo-chip" hidden>DEMO</span>
+    <button class="btn btn-ghost btn-sm" id="btn-logout" data-act="logout" hidden>🚪 ออก</button>
+  </div>
+</header>
+<div class="demo-banner" id="demo-banner" hidden></div>
+
+<main>
+  <!-- ---------- กำลังโหลด ---------- -->
+  <section class="screen active" id="scr-boot">
+    <div class="wrap-sm hero"><div class="logo">🛡️</div><h1>Buff Shield Challenge</h1><p class="muted" id="boot-msg">กำลังเตรียมเกราะคุณธรรม…</p></div>
+  </section>
+
+  <!-- ---------- หน้าเลือกบทบาท ---------- -->
+  <section class="screen" id="scr-landing">
+    <div class="wrap-sm">
+      <div class="hero">
+        <div class="logo">🛡️</div>
+        <h1>บัฟชีลด์ เกราะคุณธรรมเด็กไทย</h1>
+        <p class="muted">สะสมอัญมณี 8 เม็ด สร้างเกราะใจให้แข็งแรง</p>
+      </div>
+      <div class="role-grid">
+        <button class="role-card" data-act="go-login" data-id="student"><span class="ico">🧒</span><b>นักเรียน</b><span>สแกนบัตร / รูปลับ</span></button>
+        <button class="role-card" data-act="go-login" data-id="parent"><span class="ico">👨‍👩‍👧</span><b>ผู้ปกครอง</b><span>LINE / PIN 4 หลัก</span></button>
+        <button class="role-card" data-act="go-login" data-id="teacher"><span class="ico">👩‍🏫</span><b>ครูประจำชั้น</b><span>LINE / PIN 4 หลัก</span></button>
+        <button class="role-card" data-act="go-login" data-id="obec"><span class="ico">🏛️</span><b>สพฐ. ส่วนกลาง</b><span>Dashboard / คลังภารกิจ</span></button>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:18px">
+        <button class="btn btn-ghost btn-sm" data-act="open-connect">⚙️ ตั้งค่าการเชื่อมต่อโรงเรียน</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- ล็อกอินนักเรียน (QR / Picture PIN) ---------- -->
+  <section class="screen" id="scr-login-student">
+    <div class="wrap-sm glass pad">
+      <div class="row between" style="margin-bottom:10px">
+        <h2>🧒 เข้าสู่ระบบนักเรียน</h2>
+        <button class="btn btn-ghost btn-sm" data-act="go-landing">← กลับ</button>
+      </div>
+      <div class="seg">
+        <button class="on" data-act="st-login-tab" data-id="qr">📷 สแกนบัตร QR</button>
+        <button data-act="st-login-tab" data-id="pic">🖼️ รูปลับ 2 รูป</button>
+      </div>
+
+      <div id="st-login-qr">
+        <div class="scan-box"><video id="qr-video" playsinline muted></video><div class="frame"></div><div class="hint">ส่องบัตรให้อยู่ในกรอบ</div></div>
+        <canvas id="qr-canvas" hidden></canvas>
+        <div class="row" style="justify-content:center;margin-top:12px">
+          <button class="btn btn-primary" id="btn-scan" data-act="scan-start">📷 เปิดกล้องสแกน</button>
+          <button class="btn btn-outline" data-act="scan-stop">⏹ หยุด</button>
+        </div>
+        <div class="divider">หรือให้คุณครูพิมพ์รหัสบนบัตร</div>
+        <div class="row"><input type="text" id="qr-manual" placeholder="รหัสบนบัตร เช่น BS-XXXXXX" style="flex:1" autocomplete="off"><button class="btn btn-primary" data-act="qr-manual">เข้า</button></div>
+      </div>
+
+      <div id="st-login-pic" hidden>
+        <div id="pic-step1">
+          <label class="lb">1️⃣ ห้องของหนู</label>
+          <div class="tile-grid" id="class-tiles"></div>
+        </div>
+        <div id="pic-step2" hidden style="margin-top:14px">
+          <div class="row between"><label class="lb">2️⃣ แตะชื่อเล่นของหนู</label><button class="btn btn-ghost btn-sm" data-act="pic-back" data-id="1">← เปลี่ยนห้อง</button></div>
+          <div class="tile-grid" id="roster-tiles"></div>
+        </div>
+        <div id="pic-step3" hidden style="margin-top:14px">
+          <div class="row between"><label class="lb">3️⃣ แตะรูปลับของหนู 2 รูป (ตามลำดับ)</label><button class="btn btn-ghost btn-sm" data-act="pic-back" data-id="2">← เปลี่ยนชื่อ</button></div>
+          <div class="pin-dots" id="pic-chosen"></div>
+          <div class="tile-grid" id="pic-tiles"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- ล็อกอินผู้ใหญ่ (ผู้ปกครอง / ครู / สพฐ.) ---------- -->
+  <section class="screen" id="scr-login-adult">
+    <div class="wrap-sm glass pad">
+      <div class="row between" style="margin-bottom:6px">
+        <h2 id="adult-title">เข้าสู่ระบบ</h2>
+        <button class="btn btn-ghost btn-sm" data-act="go-landing">← กลับ</button>
+      </div>
+      <p class="muted" id="adult-sub"></p>
+      <div id="line-box" style="margin-top:14px">
+        <button class="btn btn-line btn-block" data-act="line-login">💬 เข้าสู่ระบบด้วย LINE</button>
+        <div class="divider">หรือใช้รหัส + PIN 4 หลัก</div>
+      </div>
+      <label class="lb" id="adult-id-label" style="margin-top:12px">รหัสผู้ใช้</label>
+      <input type="text" id="adult-id" autocomplete="username" inputmode="text">
+      <div class="pin-dots" id="pin-dots"><i></i><i></i><i></i><i></i></div>
+      <div class="keypad" id="keypad"></div>
+      <p class="tiny" id="adult-demo-hint" style="text-align:center;margin-top:12px"></p>
+    </div>
+  </section>
+
+  <!-- ---------- โหมดนักเรียน ---------- -->
+  <section class="screen" id="scr-student">
+    <div class="st-shell">
+      <div class="st-head">
+        <div class="who"><div class="mini-av" id="st-mini-av"></div><div style="min-width:0"><div style="font-weight:700" id="st-name">-</div><div class="tiny" id="st-class">-</div></div></div>
+        <div class="rank" id="st-rank">🥉 Bronze</div>
+      </div>
+
+      <div id="st-tab-shield">
+        <div class="glass shield-stage">
+          <div style="font-size:.82rem;font-weight:700;color:#2563eb">✨ The 8 Gems of the Shield ✨</div>
+          <div class="tiny" id="shield-sub">แตะอัญมณีสีเทา เพื่อไปทำภารกิจปลดล็อก!</div>
+          <div class="shield-svg" id="shield-svg"></div>
+          <div class="row between" style="font-size:.84rem;font-weight:700"><span>💎 <span id="gem-n">0</span>/8 เม็ด</span><span>⚡ <span id="pts-n">0</span> PT</span></div>
+          <div class="pbar"><div id="gem-bar" style="width:0"></div></div>
+        </div>
+        <div id="st-alerts" style="margin-top:12px"></div>
+        <div class="glass pad" style="margin-top:12px">
+          <div style="font-weight:700;font-size:.9rem">🎯 เป้าหมายใหญ่ (Epic Win)</div>
+          <div class="muted" style="margin:4px 0 10px">สะสมอัญมณีให้ครบ 8 เม็ด ปลดล็อก “มงกุฎเกราะสมบูรณ์” 👑</div>
+          <button class="btn btn-primary btn-block" data-act="st-tab" data-id="quests">🗺️ ไปทำภารกิจ</button>
+        </div>
+      </div>
+
+      <div id="st-tab-quests" hidden>
+        <div class="row between" style="margin-bottom:10px">
+          <h3>🗺️ กระดานภารกิจ</h3>
+          <select id="quest-filter" style="width:auto;padding:6px 10px;font-size:.8rem" data-change="quest-filter">
+            <option value="all">ทั้งหมด</option><option value="core">⭐ ภารกิจหลัก</option><option value="local">🏡 ภารกิจบ้านเรา</option>
+          </select>
+        </div>
+        <div id="quest-list"></div>
+      </div>
+
+      <div id="st-tab-buffs" hidden>
+        <h3>⚡ บัฟพลังบวกวันนี้ <span class="tiny">(+5)</span></h3>
+        <div class="tiny">แตะสิ่งดี ๆ ที่หนูทำแล้ววันนี้</div>
+        <div class="buff-grid" id="powerup-grid"></div>
+        <h3 style="margin-top:18px">👾 ปราบวายร้าย <span class="tiny">(+10)</span></h3>
+        <div class="tiny">เมื่อหนูหยุดความคิดลบ หรือหยุดการล้อเลียนได้</div>
+        <div class="buff-grid" id="badguy-grid"></div>
+        <div class="glass pad" style="margin-top:16px">
+          <div style="font-weight:700;font-size:.88rem">🤝 พันธมิตรของหนู (Allies)</div>
+          <div class="muted" style="margin-top:4px">ถ้าถูกแกล้งหรือไม่สบายใจ บอก <b>คุณครู</b> หรือ <b>พ่อแม่/ผู้ปกครอง</b> ได้ทุกเมื่อนะ หนูไม่ได้อยู่คนเดียว 💙</div>
+        </div>
+      </div>
+
+      <div id="st-tab-avatar" hidden>
+        <div class="av-stage">
+          <div style="font-size:.84rem;font-weight:700;color:#4f46e5">🦸 Avatar แห่งความดี</div>
+          <div id="av-big" style="width:180px;height:200px;margin:4px auto 0"></div>
+          <div class="row" style="justify-content:center">
+            <button class="btn btn-sm btn-outline" data-act="av-skin">🎨 สีผิว</button>
+            <button class="btn btn-sm btn-outline" data-act="av-hair">💇 สีผม</button>
+            <button class="btn btn-sm btn-success" data-act="av-save">💾 บันทึก</button>
+          </div>
+        </div>
+        <h3>1. เลือกตัวละคร</h3>
+        <div class="pick-grid" id="char-grid"></div>
+        <h3 style="margin-top:14px">2. ชุดเกราะดิจิทัล <span class="tiny">(ปลดล็อกตามจำนวนอัญมณี)</span></h3>
+        <div class="pick-grid" id="armor-grid"></div>
+      </div>
+    </div>
+    <nav class="st-nav" id="st-nav">
+      <button class="on" data-act="st-tab" data-id="shield"><span class="ico">🛡️</span>โล่</button>
+      <button data-act="st-tab" data-id="quests"><span class="ico">🗺️</span>ภารกิจ</button>
+      <button data-act="st-tab" data-id="buffs"><span class="ico">⚡</span>บัฟพลัง</button>
+      <button data-act="st-tab" data-id="avatar"><span class="ico">🦸</span>Avatar</button>
+    </nav>
+  </section>
+
+  <!-- ---------- โหมดผู้ปกครอง ---------- -->
+  <section class="screen" id="scr-parent">
+    <div class="wrap-sm stack" id="parent-root"></div>
+  </section>
+
+  <!-- ---------- โหมดครูประจำชั้น ---------- -->
+  <section class="screen" id="scr-teacher">
+    <div class="wrap-md glass pad">
+      <div class="row between" style="margin-bottom:12px">
+        <div><h2 id="t-title">👩‍🏫 แผงควบคุมครูประจำชั้น</h2><p class="muted">ตรวจไวในคลิกเดียว • เชื่อมคุณลักษณะอันพึงประสงค์ 8 ประการสู่ ปพ.5</p></div>
+        <button class="btn btn-outline btn-sm" data-act="t-refresh">🔄 รีเฟรช</button>
+      </div>
+      <div class="tabs" id="t-tabs">
+        <button class="on" data-act="t-tab" data-id="queue">📬 คิวรอตรวจ<span class="badge" id="t-badge">0</span></button>
+        <button data-act="t-tab" data-id="quick">⚡ บันทึกด่วน</button>
+        <button data-act="t-tab" data-id="pp5">📊 ปพ.5</button>
+        <button data-act="t-tab" data-id="students">🧒 นักเรียน & ความยินยอม</button>
+      </div>
+      <div id="t-tab-queue"></div>
+      <div id="t-tab-quick" hidden></div>
+      <div id="t-tab-pp5" hidden></div>
+      <div id="t-tab-students" hidden></div>
+    </div>
+  </section>
+
+  <!-- ---------- โหมด สพฐ. ส่วนกลาง ---------- -->
+  <section class="screen" id="scr-obec">
+    <div class="wrap-lg glass pad">
+      <div class="row between" style="margin-bottom:10px">
+        <div><h2>🏛️ OBEC Dashboard — ศูนย์สารสนเทศคุณธรรม</h2><p class="muted" id="o-sub">ข้อมูลสถิติรวม (Anonymized) จาก School Node</p></div>
+        <span class="chip" id="o-role">-</span>
+      </div>
+      <div class="safeguard"><span style="font-size:1.3rem">🔒</span><span><b>Policy Safeguard & PDPA:</b> ไม่มีตารางจัดอันดับแข่งขันระหว่างโรงเรียน • รับเฉพาะยอดสถิติ (ไม่มีชื่อ/รูปนักเรียน) • กลุ่มที่มีนักเรียนน้อยกว่า 10 คนจะซ่อนตัวเลขอัตโนมัติ</span></div>
+      <div class="tabs">
+        <button class="on" data-act="o-tab" data-id="dash">📈 ภาพรวมระดับประเทศ</button>
+        <button data-act="o-tab" data-id="bank">📚 คลังภารกิจกลาง & นักจิตวิทยา</button>
+      </div>
+      <div id="o-tab-dash">
+        <div class="filters">
+          <select disabled><option>🇹🇭 ระดับประเทศ</option></select>
+          <select id="f-region" data-change="o-filter" data-id="region"></select>
+          <select id="f-area" data-change="o-filter" data-id="area"></select>
+          <select id="f-school" data-change="o-filter" data-id="school"></select>
+        </div>
+        <div id="o-dash-body"></div>
+      </div>
+      <div id="o-tab-bank" hidden></div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================ Modal ส่งภารกิจ ============================ -->
+<div class="modal" id="modal-submit">
+  <div class="modal-card">
+    <div class="row between" style="margin-bottom:6px"><h3 id="ms-title">ส่งภารกิจ</h3><button class="btn btn-ghost btn-sm" data-act="modal-close" data-id="modal-submit">✕</button></div>
+    <p class="muted" id="ms-desc" style="margin-bottom:12px"></p>
+
+    <div id="ms-photo-box">
+      <label class="lb">1. 📷 รูปผลงาน (1 รูป)</label>
+      <label class="photo-drop" for="ms-file" id="ms-drop"><span style="font-size:2rem">📸</span><span class="muted">แตะเพื่อถ่าย/เลือกรูป</span><span class="tiny">ถ่ายผลงาน ไม่จำเป็นต้องเห็นหน้า</span></label>
+      <input type="file" id="ms-file" accept="image/*" capture="environment" hidden data-change="ms-file">
+      <div class="tiny" id="ms-photo-info" style="margin:4px 0 10px"></div>
+    </div>
+    <div class="notice notice-info" id="ms-textonly" hidden style="margin-bottom:10px"><span>📝</span><span>ภารกิจนี้ส่งเป็นความรู้สึก + ข้อความเท่านั้น และไม่ต้องใส่ชื่อเพื่อนนะ</span></div>
+    <div class="notice notice-warn" id="ms-noconsent" hidden style="margin-bottom:10px"><span>🔒</span><span>ยังไม่ได้รับความยินยอมจากผู้ปกครอง (PDPA) จึงส่งรูปไม่ได้ ส่งเป็นความรู้สึก + ข้อความแทนได้เลย</span></div>
+
+    <label class="lb">2. วันนี้หนูรู้สึกอย่างไร?</label>
+    <div class="emoji-row" id="ms-emoji"></div>
+
+    <label class="lb">3. เล่าสั้น ๆ 1 ประโยค</label>
+    <input type="text" id="ms-text" maxlength="120" placeholder="เช่น ดีใจที่ได้ช่วยคุณยายรดน้ำต้นไม้" style="margin-bottom:12px">
+
+    <label class="lb">4. ใครเป็นผู้ยืนยัน?</label>
+    <div class="vm-grid" id="ms-vm">
+      <button class="on" data-act="ms-vm" data-id="teacher"><span class="big">👩‍🏫</span>ส่งครูตรวจ</button>
+      <button data-act="ms-vm" data-id="parent_pin"><span class="big">🔢</span>ผู้ปกครองกด PIN</button>
+      <button data-act="ms-vm" data-id="parent_line"><span class="big">💬</span>ผู้ปกครองยืนยันทีหลัง</button>
+    </div>
+    <div id="ms-pin-box" hidden class="notice notice-warn" style="flex-direction:column;margin-bottom:10px">
+      <b>ให้ผู้ปกครองกรอก PIN 4 หลัก</b>
+      <input type="password" id="ms-pin" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" autocomplete="off">
+    </div>
+    <button class="btn btn-success btn-block" data-act="ms-send" id="ms-send">🚀 ส่งภารกิจเลย!</button>
+  </div>
+</div>
+
+<!-- ============================ Modal ทั่วไป (ยืนยัน / ตั้งค่า / ดูรูป) ============================ -->
+<div class="modal" id="modal-generic"><div class="modal-card" id="mg-card"></div></div>
+
+<div class="loader" id="loader"><div class="spin"></div></div>
+<div class="toast" id="toast"></div>
+<div class="confetti" id="confetti"></div>
+
+<script>
+'use strict';
+/* =============================================================================
+   สัญญา API (API CONTRACT) ระหว่าง Frontend ↔ Google Apps Script
+   -----------------------------------------------------------------------------
+   ทุกคำขอ: POST <GAS_URL>  Header: Content-Type: text/plain;charset=utf-8 (เลี่ยง CORS Preflight)
+   Body (JSON string): { action, token, payload, v }
+   Response: { ok:true, data:{...} }  หรือ  { ok:false, error:"ข้อความภาษาไทย", code:"AUTH|NOT_FOUND|RATE|..." }
+
+   [School Node — Code.gs]
+   ping                         → { school:{name,dmc,area}, liffId }
+   getClassList                 → { classes:["ป.1/1",...] }
+   getRoster {classRoom}        → { students:[{id,nickname,charId}] }    (ชื่อเล่นเท่านั้น)
+   loginStudentQR {qrToken}     → { token, role:'student', user }
+   loginStudentPic {studentId,pics:[a,b]} → { token, role, user }      (ฝั่ง GAS ต้องจำกัดจำนวนครั้งที่ผิด)
+   loginPin {role,userId,pin}   → { token, role, user }                 (role: teacher|parent)
+   loginLine {role,idToken}     → { token, role, user }                 (GAS ตรวจ idToken กับ LINE)
+   linkLine {idToken}           → { linked }   (ผูก LINE กับบัญชีที่ล็อกอินด้วย PIN แล้ว)
+   logout                       → {}
+   getStudentHome               → { student, gemCounts, quests, subs, buffsToday }
+   submitQuest {questId,emoji,reflection,verifyMode,parentPin?,image?,mime?} → { status, student, gemCounts }
+   logBuff {buffId,kind}        → { pts, buffsToday }
+   saveAvatar {charId,skinIdx,hairIdx,equipped}
+   getParentHome                → { children:[{student,gemCounts,pendingParent:[sub]}] }
+   parentConfirm {subId,approve}
+   setConsent {studentId,consent}            (ผู้ปกครอง หรือ ครูบันทึกจากแบบฟอร์มกระดาษ)
+   getTeacherHome               → { teacher, classRoom, queue, students, quests }
+   getSubmissionImage {subId}   → { dataUrl }  (รูปเก็บ Private ใน Drive ส่งผ่าน GAS เท่านั้น)
+   reviewSubmission {subId,approve,comment}
+   reviewBulk {subIds:[...]}
+   quickLog {studentId,gemId,note}
+
+   [OBEC Central Hub — CentralAggregator.gs]
+   hubLogin {userId,pin}        → { token, role:'admin'|'psychologist', user }
+   hubDashboard {region,area,school} → { filters, totals, gems, core, local, trend, lastSync, suppressed }
+   hubQuests                    → { quests:[...] }
+   hubSaveQuest {quest}         → (ภารกิจใหม่สถานะ Draft เสมอ)
+   hubSetQuestStatus {id,status} → (เฉพาะ role psychologist)
+   ============================================================================= */
+
+/* ---------- 1) ค่าคงที่ของระบบ ---------- */
+const CFG = {
+  VERSION: '1.0.0',
+  MAX_IMG_PX: 800,              // ด้านยาวสุดของรูป (px)
+  MAX_IMG_BYTES: 150 * 1024,    // ขนาดรูปหลังบีบอัด (ไบต์)
+  LEVEL_THRESHOLDS: [1, 2, 3],  // จำนวนหลักฐานที่อนุมัติแล้ว → ระดับ ผ่าน(1) / ดี(2) / ดีเยี่ยม(3)
+  REQ_TIMEOUT_MS: 45000,
+  LIFF_SDK: 'https://static.line-scdn.net/liff/edge/2/sdk.js',
+  JSQR_URL: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
+  XLSX_URL: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'
+};
+
+/* อัญมณี 8 เม็ด = คุณลักษณะอันพึงประสงค์ 8 ประการ (pos = ตำแหน่งบนโล่ SVG) */
+const GEMS = [
+  { id:1, name:'รักชาติ ศาสน์ กษัตริย์', short:'รักชาติฯ',   color:'#eab308', bg:'#fef9c3', icon:'👑', pos:[150,62] },
+  { id:2, name:'ซื่อสัตย์สุจริต',        short:'ซื่อสัตย์',   color:'#3b82f6', bg:'#dbeafe', icon:'⚖️', pos:[220,100] },
+  { id:3, name:'มีวินัย',               short:'มีวินัย',     color:'#8b5cf6', bg:'#ede9fe', icon:'⏱️', pos:[228,170] },
+  { id:4, name:'ใฝ่เรียนรู้',            short:'ใฝ่เรียนรู้',  color:'#22c55e', bg:'#dcfce7', icon:'💡', pos:[196,230] },
+  { id:5, name:'อยู่อย่างพอเพียง',       short:'พอเพียง',     color:'#a16207', bg:'#fef3c7', icon:'🌾', pos:[150,262] },
+  { id:6, name:'มุ่งมั่นในการทำงาน',     short:'มุ่งมั่น',     color:'#f97316', bg:'#ffedd5', icon:'🔨', pos:[104,230] },
+  { id:7, name:'รักความเป็นไทย',         short:'รักไทย',      color:'#e11d48', bg:'#ffe4e6', icon:'🏵️', pos:[72,170] },
+  { id:8, name:'มีจิตสาธารณะ',           short:'จิตสาธารณะ',  color:'#14b8a6', bg:'#ccfbf1', icon:'🤲', pos:[80,100] }
+];
+const gemById = id => GEMS.find(g => g.id === Number(id)) || GEMS[0];
+
+const CHARACTERS = [
+  { id:'boy_school',  name:'ด.ช. นักเรียน', shirt:'#ffffff', bottom:'#1e3a8a', hair:'short', extra:'tie' },
+  { id:'girl_school', name:'ด.ญ. นักเรียน', shirt:'#ffffff', bottom:'#1e3a8a', hair:'long',  extra:'bow' },
+  { id:'boy_thai',    name:'ด.ช. ชุดไทย',   shirt:'#fde68a', bottom:'#b45309', hair:'short', extra:'sash' },
+  { id:'girl_sport',  name:'ด.ญ. สปอร์ต',   shirt:'#38bdf8', bottom:'#0f172a', hair:'pony',  extra:'band' }
+];
+const ARMOR = [
+  { id:'cape',    name:'ผ้าคลุมคริสตัล', icon:'🧣', req:1 }, { id:'badge',  name:'เข็มกลัดฮีโร่', icon:'🎖️', req:2 },
+  { id:'wings',   name:'ปีกพลังใจ',     icon:'🪽', req:3 }, { id:'gloves', name:'ถุงมืออาสา',   icon:'🧤', req:4 },
+  { id:'glasses', name:'แว่นใฝ่รู้',     icon:'👓', req:5 }, { id:'aura',   name:'ออร่าเกราะทอง', icon:'✨', req:6 },
+  { id:'pet',     name:'น้องนกคู่ใจ',    icon:'🐦', req:7 }, { id:'crown',  name:'มงกุฎเกราะ',   icon:'👑', req:8 }
+];
+const SKIN = ['#fde7c8','#f5cba7','#e0a979','#b9784f'];
+const HAIR = ['#1e293b','#451a03','#78350f','#4c1d95'];
+/* รูปลับ (Picture PIN) 9 รูป — เด็กเลือก 2 รูปตามลำดับ */
+const PICS = [
+  {id:'elephant',e:'🐘',n:'ช้าง'},{id:'cat',e:'🐱',n:'แมว'},{id:'fish',e:'🐟',n:'ปลา'},
+  {id:'flower',e:'🌸',n:'ดอกไม้'},{id:'star',e:'⭐',n:'ดาว'},{id:'mango',e:'🥭',n:'มะม่วง'},
+  {id:'car',e:'🚗',n:'รถ'},{id:'rainbow',e:'🌈',n:'รุ้ง'},{id:'ball',e:'⚽',n:'บอล'}
+];
+const POWERUPS = [ {id:'p1',icon:'😊',label:'ชมเพื่อน 1 คน'},{id:'p2',icon:'🌬️',label:'หายใจลึก 3 ครั้ง'},
+                   {id:'p3',icon:'🙏',label:'ขอบคุณพ่อแม่'},{id:'p4',icon:'📚',label:'อ่านหนังสือ 10 นาที'} ];
+const BADGUYS  = [ {id:'b1',icon:'🗯️',label:'ไม่ล้อเลียนเพื่อน'},{id:'b2',icon:'😤',label:'หายโกรธได้เอง'},
+                   {id:'b3',icon:'📱',label:'วางจอก่อนนอน'},{id:'b4',icon:'🙅',label:'กล้าบอกว่า “หยุดนะ”'} ];
+const EMOJIS = ['😊','🥰','🤩','💪','😌'];
+const BUFF_PTS = { power:5, bad:10 };
+const ROLE_LABEL = { student:'นักเรียน', parent:'ผู้ปกครอง', teacher:'ครูประจำชั้น', obec:'สพฐ. ส่วนกลาง' };
+const REGIONS = [ {id:'north',name:'ภาคเหนือ'},{id:'northeast',name:'ภาคตะวันออกเฉียงเหนือ'},{id:'central',name:'ภาคกลาง/ตะวันออก/ตะวันตก'},{id:'south',name:'ภาคใต้'} ];
+
+/* ---------- 2) ตัวช่วยทั่วไป ---------- */
+const $ = id => document.getElementById(id);
+/* หลีกเลี่ยง XSS: ทุกข้อความจากผู้ใช้/เซิร์ฟเวอร์ต้องผ่าน esc() ก่อนใส่ innerHTML */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n || 0).toLocaleString('th-TH');
+const todayKey = () => new Date().toLocaleDateString('sv-SE', { timeZone:'Asia/Bangkok' }); // YYYY-MM-DD เวลาไทย
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clone = o => JSON.parse(JSON.stringify(o));
+function timeAgo(iso){
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'เมื่อสักครู่'; if (m < 60) return m + ' นาทีที่แล้ว';
+  const h = Math.round(m / 60); if (h < 24) return h + ' ชม.ที่แล้ว';
+  return Math.round(h / 24) + ' วันที่แล้ว';
+}
+/* localStorage อาจใช้ไม่ได้ (โหมดส่วนตัว/บางเบราว์เซอร์) จึงห่อ try/catch เสมอ */
+const Store = {
+  get(k, d=null){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+const SStore = {
+  get(k){ try { return sessionStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { sessionStorage.setItem(k, v); } catch {} },
+  del(k){ try { sessionStorage.removeItem(k); } catch {} }
+};
+function loadScript(src){
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) return res();
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = res; s.onerror = () => rej(new Error('โหลดไลบรารีไม่สำเร็จ: ' + src));
+    document.head.appendChild(s);
+  });
+}
+function toast(msg, ms=3200){
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), ms);
+}
+let loadingCount = 0;
+function loading(on){ loadingCount = Math.max(0, loadingCount + (on ? 1 : -1)); $('loader').classList.toggle('show', loadingCount > 0); }
+function confetti(){
+  const box = $('confetti'); const items = ['💎','✨','⭐','🎉','💖','🌈'];
+  for (let i = 0; i < 28; i++){
+    const s = document.createElement('span'); s.textContent = items[i % items.length];
+    s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = (Math.random() * .6) + 's';
+    box.appendChild(s); setTimeout(() => s.remove(), 3200);
+  }
+}
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  if (id !== 'scr-login-student') QR.stop();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 3) Modal ทั่วไป ---------- */
+function openModal(id){ $(id).classList.add('open'); }
+function closeModal(id){ $(id).classList.remove('open'); }
+/* กล่องยืนยันแบบกำหนดเอง (คืนค่า Promise<boolean>) */
+function ask(title, html, okText='ตกลง', okClass='btn-primary'){
+  return new Promise(resolve => {
+    $('mg-card').innerHTML = `<h3 style="margin-bottom:8px">${esc(title)}</h3><div class="muted" style="margin-bottom:14px">${html}</div>
+      <div class="row" style="justify-content:flex-end"><button class="btn btn-outline" id="mg-no">ยกเลิก</button><button class="btn ${okClass}" id="mg-ok">${esc(okText)}</button></div>`;
+    openModal('modal-generic');
+    $('mg-no').onclick = () => { closeModal('modal-generic'); resolve(false); };
+    $('mg-ok').onclick = () => { closeModal('modal-generic'); resolve(true); };
+  });
+}
+
+/* =============================================================================
+   4) สถานะแอป + การอ่านค่าจาก URL
+   ============================================================================= */
+const Q = new URLSearchParams(location.search);
+const App = {
+  apiUrl: '', hubUrl: '', liffId: '', school: null,
+  session: null,      // { endpoint, token, role, user }
+  hubSession: null,   // { endpoint, token, role, user }
+  get demo(){ return !this.apiUrl; },
+  get hubDemo(){ return !this.hubUrl; }
+};
+function cleanUrlParam(name){
+  const u = new URL(location.href); u.searchParams.delete(name);
+  history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+}
+function validEndpoint(u){ try { const x = new URL(u); return x.protocol === 'https:'; } catch { return false; } }
+function readUrlConfig(){
+  const api = Q.get('api'), hub = Q.get('hub');
+  if (api === 'reset'){ Store.del('bs_api'); Store.del('bs_session'); cleanUrlParam('api'); }
+  else if (api && validEndpoint(api)) Store.set('bs_api', api);
+  if (hub === 'reset'){ Store.del('bs_hub'); Store.del('bs_hub_session'); cleanUrlParam('hub'); }
+  else if (hub && validEndpoint(hub)) Store.set('bs_hub', hub);
+  App.apiUrl = Store.get('bs_api', '') || '';
+  App.hubUrl = Store.get('bs_hub', '') || '';
+  App.liffId = Q.get('liff') || '';
+}
+function renderEnvBadges(){
+  $('demo-chip').hidden = !App.demo;
+  const b = $('demo-banner');
+  if (App.demo){
+    b.hidden = false;
+    b.innerHTML = '🎮 <b>โหมดสาธิต (Demo)</b> — ข้อมูลเก็บในเครื่องนี้เท่านั้น • เชื่อมโรงเรียนจริงโดยเปิดลิงก์ <code>?api=URL_ของ_GAS</code>';
+  } else b.hidden = true;
+  const s = App.school;
+  $('school-chip').textContent = s ? `🏫 ${s.name}${s.dmc ? ' • ' + s.dmc : ''}` : '🏫 ยังไม่ได้เชื่อมโรงเรียน';
+}
+
+/* =============================================================================
+   5) ชั้นเรียก API (ใช้ GAS จริง หรือ Mock เมื่ออยู่ใน Demo Mode)
+   ============================================================================= */
+class ApiError extends Error { constructor(msg, code){ super(msg); this.code = code || 'ERR'; } }
+
+async function api(action, payload = {}, { hub = false, quiet = false } = {}){
+  const url = hub ? App.hubUrl : App.apiUrl;
+  const sess = hub ? App.hubSession : App.session;
+  if (!quiet) loading(true);
+  try {
+    if (!url) return await Mock.handle(action, payload, hub, sess && sess.token);
+    const body = JSON.stringify({ action, token: sess ? sess.token : '', payload, v: CFG.VERSION });
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++){        // ลองซ้ำ 1 ครั้งเมื่อเครือข่ายสะดุด
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), CFG.REQ_TIMEOUT_MS);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // สำคัญ: เลี่ยง CORS Preflight ของ GAS
+          body, redirect: 'follow', signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        const text = await res.text();
+        let json;
+        try { json = JSON.parse(text); }
+        catch { throw new ApiError('เซิร์ฟเวอร์โรงเรียนตอบกลับไม่ถูกต้อง (ตรวจสอบการ Deploy แบบ “Anyone”)', 'BAD_RESPONSE'); }
+        if (!json.ok) throw new ApiError(json.error || 'เกิดข้อผิดพลาด', json.code);
+        return json.data;
+      } catch (e) {
+        clearTimeout(timer);
+        if (e instanceof ApiError) throw e;
+        lastErr = e; await sleep(800);
+      }
+    }
+    throw new ApiError(lastErr && lastErr.name === 'AbortError' ? 'เครือข่ายช้าเกินไป ลองใหม่อีกครั้ง' : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต', 'NETWORK');
+  } catch (e) {
+    if (e.code === 'AUTH'){                                 // หมดอายุการเข้าสู่ระบบ → กลับหน้าแรก
+      if (hub){ App.hubSession = null; Store.del('bs_hub_session'); }
+      else { App.session = null; Store.del('bs_session'); }
+      toast('⏰ หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบใหม่');
+      goLanding();
+    }
+    throw e;
+  } finally { if (!quiet) loading(false); }
+}
+/* ห่อการเรียก API ที่แสดงข้อความผิดพลาดเป็น toast อัตโนมัติ */
+async function safe(fn){ try { return await fn(); } catch (e) { if (e.code !== 'AUTH') toast('⚠️ ' + e.message, 4200); return undefined; } }
+
+/* =============================================================================
+   6) MOCK SERVER — จำลอง GAS ทั้งหมดสำหรับ Demo Mode (เก็บใน localStorage ของเครื่อง)
+   รหัสทดลอง: บัตร QR = DEMO-69001 | รูปลับของน้องต้นกล้า = 🐘 → ⭐ | ครู T01 / 1234
+               ผู้ปกครองของ 69001 / 1234 | สพฐ. admin / 1111 | นักจิตวิทยา psy / 2222
+   ============================================================================= */
+const Mock = (() => {
+  const KEY = 'bs_demo_db_v1';
+  let db = null;
+  const err = (m, c) => { throw new ApiError(m, c); };
+  const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const now = () => new Date().toISOString();
+
+  function seed(){
+    const st = (id, name, nick, classRoom, pics, consent, charId) => ({
+      id, name, nickname: nick, classRoom, pics, qrToken: 'DEMO-' + id, parentPin: '1234', consent,
+      pts: 0, avatar: { charId, skinIdx: 1, hairIdx: 0, equipped: [] }
+    });
+    const quests = [
+      { id:'CORE-01', title:'ฮีโร่เล่าเรื่องชุมชน', desc:'ถามผู้ใหญ่ในบ้านเรื่องประวัติชุมชน แล้วถ่ายรูปสถานที่นั้น', gemId:1, type:'core', pts:20, icon:'🏘️' },
+      { id:'CORE-02', title:'นักสืบความจริง',     desc:'เก็บของตกคืนเจ้าของ หรือกล้ายอมรับเมื่อทำผิด', gemId:2, type:'core', pts:20, icon:'🔍' },
+      { id:'CORE-03', title:'ผู้พิทักษ์เวลาทอง',   desc:'ทำการบ้านเสร็จก่อนเล่น และเข้านอนตรงเวลา 3 วัน', gemId:3, type:'core', pts:20, icon:'⏰' },
+      { id:'CORE-04', title:'นักอ่านพลังบวก',     desc:'อ่านนิทาน 15 นาที แล้วเล่าข้อคิดให้คนในบ้านฟัง', gemId:4, type:'core', pts:20, icon:'📖' },
+      { id:'CORE-05', title:'นักออมตัวจิ๋ว',       desc:'หยอดกระปุกและจดรายรับ-รายจ่าย 1 สัปดาห์', gemId:5, type:'core', pts:20, icon:'🐷' },
+      { id:'CORE-06', title:'ยอดฝีมืองานบ้าน',     desc:'รับผิดชอบงานบ้าน 1 อย่างจนเสร็จด้วยตัวเอง', gemId:6, type:'core', pts:20, icon:'🧹' },
+      { id:'CORE-07', title:'ทูตวัฒนธรรมไทย',     desc:'ฝึกไหว้สวย ๆ หรือเล่นการละเล่นไทยกับเพื่อน', gemId:7, type:'core', pts:20, icon:'🙏' },
+      { id:'CORE-08', title:'อาสาพิทักษ์โลก',      desc:'แยกขยะหรือช่วยทำความสะอาดห้องเรียน', gemId:8, type:'core', pts:20, icon:'♻️' },
+      { id:'CORE-16', title:'เพื่อนคู่ใจ (Ally)', desc:'ชวนเพื่อนที่นั่งคนเดียวมากินข้าว เล่น หรือทำงานด้วยกัน 1 ครั้ง', gemId:8, type:'core', pts:20, icon:'🤝', photo:'none' },
+      { id:'LOC-01',  title:'ศาสนกิจของครอบครัว',  desc:'ร่วมกิจกรรมทางศาสนาตามที่ครอบครัวนับถือ 1 ครั้ง', gemId:1, type:'local', pts:20, icon:'🕊️' },
+      { id:'LOC-02',  title:'ภูมิปัญญาบ้านเรา',   desc:'ถามผู้สูงอายุเรื่องอาหาร/ของเล่นพื้นบ้าน 1 อย่าง', gemId:7, type:'local', pts:20, icon:'🧺' },
+      { id:'LOC-03',  title:'สวนครัวพอเพียง',     desc:'ปลูกผักหรือรดน้ำต้นไม้ที่บ้าน 5 วัน', gemId:5, type:'local', pts:20, icon:'🌱' }
+    ].map(q => ({ ...q, status:'Approved' }));
+    const subs = [];
+    const add = (studentId, questId, status, daysAgo, emoji, text) => {
+      const q = quests.find(x => x.id === questId);
+      subs.push({ id: uid('SUB'), studentId, questId, questTitle: q.title, gemId: q.gemId, type: q.type, pts: q.pts,
+        emoji, reflection: text, image: null, verifyMode: 'teacher', status, comment: '',
+        createdAt: new Date(Date.now() - daysAgo * 864e5).toISOString() });
+    };
+    add('69001','CORE-01','approved',6,'😊','คุณตาเล่าเรื่องวัดในหมู่บ้านครับ');
+    add('69001','CORE-04','approved',4,'🤩','อ่านเรื่องกระต่ายกับเต่าครับ');
+    add('69001','CORE-08','approved',2,'💪','ช่วยแยกขวดพลาสติกครับ');
+    add('69002','CORE-02','approved',5,'😊','เก็บกระเป๋าตังค์คืนครูค่ะ');
+    add('69002','CORE-03','approved',3,'😌','นอนสามทุ่มทุกวันค่ะ');
+    add('69002','CORE-06','approved',1,'💪','ล้างจานเองค่ะ');
+    add('69003','CORE-03','pending',0,'💪','ทำการบ้านเสร็จก่อนหนึ่งทุ่มครับ');
+    add('69004','CORE-07','pending',0,'🥰','ไหว้คุณยายทุกเช้าค่ะ');
+    const students = [
+      st('69001','ด.ช.ต้นกล้า ใจดี','ต้นกล้า','ป.4/1',['elephant','star'],true,'boy_school'),
+      st('69002','ด.ญ.ใบบัว รักษ์ดี','ใบบัว','ป.4/1',['flower','cat'],true,'girl_school'),
+      st('69003','ด.ช.ภูผา กล้าหาญ','ภูผา','ป.4/1',['car','ball'],false,'boy_thai'),
+      st('69004','ด.ญ.มะลิ ยิ้มใส','มะลิ','ป.4/1',['rainbow','fish'],true,'girl_sport'),
+      st('69005','ด.ช.ฟ้าใส สดใส','ฟ้าใส','ป.4/1',['mango','star'],false,'boy_school')
+    ];
+    students[0].pts = 160; students[0].avatar.equipped = ['cape'];
+    students[1].pts = 120;
+    return {
+      school: { name:'โรงเรียนสาธิตบัฟชีลด์ (ข้อมูลสมมติ)', dmc:'1099999999', area:'สพป.ตัวอย่าง เขต 1' },
+      teachers: [{ id:'T01', name:'ครูสมใจ ใฝ่ดี', classRoom:'ป.4/1', pin:'1234' }],
+      students, quests, subs, buffs: [], sessions: {},
+      hubQuests: quests.filter(q => q.type === 'core').map(q => ({ ...q, reviewedBy:'นักจิตวิทยา สพฐ.' }))
+        .concat([{ id:'CORE-09', title:'ผู้ฟังใจดี', desc:'ฟังเพื่อนเล่าเรื่องจนจบโดยไม่พูดแทรก', gemId:8, type:'core', pts:20, icon:'👂', status:'Draft', reviewedBy:'' }])
+    };
+  }
+  function load(){ if (!db) db = Store.get(KEY) || seed(); }
+  function save(){
+    if (Store.set(KEY, db)) return;
+    db.subs.forEach(s => { s.image = null; });   // localStorage เต็ม → ทิ้งรูปเก่าในโหมดสาธิต
+    Store.set(KEY, db);
+  }
+  const studentById = id => db.students.find(s => s.id === id) || err('ไม่พบนักเรียน', 'NOT_FOUND');
+  function session(token, roles){
+    const s = db.sessions[token];
+    if (!s || (roles && !roles.includes(s.role))) err('กรุณาเข้าสู่ระบบใหม่', 'AUTH');
+    return s;
+  }
+  function issue(role, userId, user){
+    const token = uid('TK'); db.sessions[token] = { role, userId, at: now() };
+    return { token, role, user };
+  }
+  const pubStudent = s => ({ id:s.id, name:s.name, nickname:s.nickname, classRoom:s.classRoom, consent:s.consent, pts:s.pts, avatar:s.avatar });
+  function gemCounts(studentId){
+    const c = {}; GEMS.forEach(g => c[g.id] = 0);
+    db.subs.filter(s => s.studentId === studentId && s.status === 'approved').forEach(s => c[s.gemId]++);
+    return c;
+  }
+  function approve(sub, by){
+    sub.status = 'approved'; sub.reviewedBy = by; sub.reviewedAt = now();
+    const st = studentById(sub.studentId); st.pts += Number(sub.pts || 0);
+  }
+  const subOut = s => { const o = { ...s }; o.hasImage = !!s.image; delete o.image; return o; };
+
+  /* ------- ข้อมูลจำลองส่วนกลาง (Hub) — สร้างแบบสุ่มคงที่ ------- */
+  function hubData(){
+    let seedN = 7; const rnd = () => (seedN = (seedN * 9301 + 49297) % 233280) / 233280;
+    const areas = [
+      ['A01','สพป.เชียงราย เขต 1','north'],['A02','สพป.ลำปาง เขต 1','north'],
+      ['A03','สพป.หนองคาย เขต 2','northeast'],['A04','สพป.ขอนแก่น เขต 1','northeast'],
+      ['A05','สพป.นนทบุรี เขต 1','central'],['A06','สพป.สุพรรณบุรี เขต 1','central'],
+      ['A07','สพป.สงขลา เขต 1','south'],['A08','สพป.ปัตตานี เขต 1','south']
+    ].map(a => ({ id:a[0], name:a[1], region:a[2] }));
+    const names = ['บ้านดอนแก้ว','บ้านหนองบัว','บ้านโคกสูง','ชุมชนบ้านนาดี','บ้านห้วยทราย','วัดป่าสัก','บ้านทุ่งใหญ่','บ้านคลองน้ำใส','บ้านสวนหลวง','อนุบาลประจำอำเภอ'];
+    const schools = [];
+    areas.forEach((a, ai) => {
+      for (let i = 0; i < 3; i++){
+        const students = Math.round(40 + rnd() * 380), active = Math.round(students * (0.55 + rnd() * 0.4));
+        const gems = {}; GEMS.forEach(g => gems[g.id] = Math.round(active * (0.6 + rnd() * 1.8)));
+        schools.push({ dmc: '10' + String(ai + 10) + String(100000 + i * 17 + ai * 3), name: 'โรงเรียน' + names[(ai * 3 + i) % names.length] + ' (สมมติ)',
+          area: a.id, region: a.region, students, active, gems,
+          core: Math.round(active * (2 + rnd() * 3)), local: Math.round(active * (0.8 + rnd() * 2)),
+          consent: Math.round(students * (0.6 + rnd() * 0.38)), parents: Math.round(active * (0.4 + rnd() * 0.5)) });
+      }
+    });
+    // โรงเรียนเล็กมาก 1 แห่ง เพื่อสาธิตการซ่อนตัวเลข (กลุ่มน้อยกว่า 10 คน)
+    schools.push({ dmc:'1057000001', name:'โรงเรียนบ้านดอยเล็ก (สมมติ)', area:'A01', region:'north', students:9, active:7,
+      gems:{1:3,2:2,3:4,4:5,5:2,6:3,7:1,8:6}, core:18, local:9, consent:8, parents:5 });
+    return { areas, schools };
+  }
+
+  const H = {
+    /* ===== School Node ===== */
+    ping: () => ({ school: db.school, liffId: '' }),
+    getClassList: () => ({ classes: [...new Set(db.students.map(s => s.classRoom))] }),
+    getRoster: p => ({ students: db.students.filter(s => s.classRoom === p.classRoom).map(s => ({ id:s.id, nickname:s.nickname, charId:s.avatar.charId })) }),
+    loginStudentQR: p => {
+      const s = db.students.find(x => x.qrToken === String(p.qrToken || '').trim().toUpperCase()) || err('ไม่พบบัตรนี้ ลองให้คุณครูช่วยนะ', 'NOT_FOUND');
+      return issue('student', s.id, pubStudent(s));
+    },
+    loginStudentPic: p => {
+      const s = studentById(p.studentId);
+      if (!Array.isArray(p.pics) || p.pics.join() !== s.pics.join()) err('รูปลับยังไม่ถูก ลองใหม่อีกครั้งนะ 🙂', 'BAD_PIN');
+      return issue('student', s.id, pubStudent(s));
+    },
+    loginPin: p => {
+      if (p.role === 'teacher'){
+        const t = db.teachers.find(x => x.id.toUpperCase() === String(p.userId).trim().toUpperCase() && x.pin === p.pin) || err('รหัสครูหรือ PIN ไม่ถูกต้อง', 'BAD_PIN');
+        return issue('teacher', t.id, { id:t.id, name:t.name, classRoom:t.classRoom });
+      }
+      if (p.role === 'parent'){
+        const s = db.students.find(x => x.id === String(p.userId).trim() && x.parentPin === p.pin) || err('รหัสนักเรียนหรือ PIN ผู้ปกครองไม่ถูกต้อง', 'BAD_PIN');
+        return issue('parent', s.id, { id:'P-' + s.id, name:'ผู้ปกครองของ ' + s.nickname });
+      }
+      err('บทบาทไม่ถูกต้อง');
+    },
+    loginLine: () => err('โหมดสาธิตยังไม่เชื่อม LINE — ใช้รหัส + PIN แทน', 'NO_LIFF'),
+    linkLine: () => err('โหมดสาธิตยังไม่เชื่อม LINE', 'NO_LIFF'),
+    logout: (p, t) => { delete db.sessions[t]; return {}; },
+
+    getStudentHome: (p, t) => {
+      const ss = session(t, ['student']); const s = studentById(ss.userId);
+      const mine = db.subs.filter(x => x.studentId === s.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return { student: pubStudent(s), gemCounts: gemCounts(s.id), quests: db.quests.filter(q => q.status === 'Approved'),
+        subs: mine.slice(0, 60).map(subOut),
+        buffsToday: db.buffs.filter(b => b.studentId === s.id && b.date === todayKey()).map(b => b.buffId) };
+    },
+    submitQuest: (p, t) => {
+      const ss = session(t, ['student']); const s = studentById(ss.userId);
+      const q = db.quests.find(x => x.id === p.questId && x.status === 'Approved') || err('ไม่พบภารกิจ', 'NOT_FOUND');
+      if (p.image && q.photo === 'none') err('ภารกิจนี้ส่งเป็นข้อความเท่านั้น', 'NO_PHOTO');
+      if (p.image && !s.consent) err('ยังไม่ได้รับความยินยอม PDPA จึงส่งรูปไม่ได้', 'CONSENT');
+      if (db.subs.some(x => x.studentId === s.id && x.questId === q.id && new Date(x.createdAt).toLocaleDateString('sv-SE', { timeZone:'Asia/Bangkok' }) === todayKey()))
+        err('วันนี้ส่งภารกิจนี้แล้ว พรุ่งนี้มาทำใหม่นะ 🌙', 'RATE');
+      if (!p.image && !String(p.reflection || '').trim()) err('แนบรูป หรือเล่าสั้น ๆ อย่างน้อย 1 อย่างนะ');
+      const sub = { id: uid('SUB'), studentId: s.id, questId: q.id, questTitle: q.title, gemId: q.gemId, type: q.type, pts: q.pts,
+        emoji: p.emoji || '😊', reflection: String(p.reflection || '').slice(0, 120),
+        image: p.image ? 'data:' + (p.mime || 'image/jpeg') + ';base64,' + p.image : null,
+        verifyMode: p.verifyMode, status: 'pending', comment: '', createdAt: now() };
+      if (p.verifyMode === 'parent_pin'){
+        if (String(p.parentPin) !== s.parentPin) err('PIN ผู้ปกครองไม่ถูกต้อง', 'BAD_PIN');
+        approve(sub, 'ผู้ปกครอง (PIN)');
+      } else if (p.verifyMode === 'parent_line') sub.status = 'pending_parent';
+      db.subs.push(sub);
+      return { status: sub.status, student: pubStudent(s), gemCounts: gemCounts(s.id) };
+    },
+    logBuff: (p, t) => {
+      const ss = session(t, ['student']); const s = studentById(ss.userId);
+      const list = p.kind === 'bad' ? BADGUYS : POWERUPS;
+      if (!list.some(b => b.id === p.buffId)) err('ไม่พบบัฟนี้');
+      const d = todayKey();
+      if (!db.buffs.some(b => b.studentId === s.id && b.date === d && b.buffId === p.buffId)){
+        db.buffs.push({ studentId: s.id, date: d, buffId: p.buffId, kind: p.kind, at: now() });
+        s.pts += BUFF_PTS[p.kind === 'bad' ? 'bad' : 'power'];
+      }
+      return { pts: s.pts, buffsToday: db.buffs.filter(b => b.studentId === s.id && b.date === d).map(b => b.buffId) };
+    },
+    saveAvatar: (p, t) => {
+      const ss = session(t, ['student']); const s = studentById(ss.userId);
+      const n = Object.values(gemCounts(s.id)).filter(v => v > 0).length;
+      s.avatar = { charId: p.charId, skinIdx: p.skinIdx | 0, hairIdx: p.hairIdx | 0,
+        equipped: (p.equipped || []).filter(id => { const a = ARMOR.find(x => x.id === id); return a && n >= a.req; }) };
+      return { avatar: s.avatar };
+    },
+
+    getParentHome: (p, t) => {
+      const ss = session(t, ['parent']); const s = studentById(ss.userId);
+      return { children: [{ student: pubStudent(s), gemCounts: gemCounts(s.id),
+        pendingParent: db.subs.filter(x => x.studentId === s.id && x.status === 'pending_parent').map(subOut) }] };
+    },
+    parentConfirm: (p, t) => {
+      const ss = session(t, ['parent']);
+      const sub = db.subs.find(x => x.id === p.subId && x.studentId === ss.userId && x.status === 'pending_parent') || err('ไม่พบรายการ', 'NOT_FOUND');
+      if (p.approve) approve(sub, 'ผู้ปกครอง'); else { sub.status = 'returned'; sub.comment = 'ผู้ปกครองขอให้ลองทำใหม่'; }
+      return {};
+    },
+    setConsent: (p, t) => {
+      const ss = session(t, ['parent', 'teacher']);
+      const s = studentById(ss.role === 'parent' ? ss.userId : p.studentId);
+      if (ss.role === 'teacher'){ const tc = db.teachers.find(x => x.id === ss.userId); if (tc.classRoom !== s.classRoom) err('ไม่ใช่นักเรียนในห้องของท่าน', 'FORBIDDEN'); }
+      s.consent = !!p.consent; s.consentAt = now(); s.consentBy = ss.role;
+      if (!s.consent) db.subs.forEach(x => { if (x.studentId === s.id) x.image = null; });  // ถอนความยินยอม → ลบรูปทันที
+      return { consent: s.consent };
+    },
+
+    getTeacherHome: (p, t) => {
+      const ss = session(t, ['teacher']); const tc = db.teachers.find(x => x.id === ss.userId);
+      const ids = db.students.filter(s => s.classRoom === tc.classRoom).map(s => s.id);
+      return { teacher: { id:tc.id, name:tc.name }, classRoom: tc.classRoom,
+        queue: db.subs.filter(x => ids.includes(x.studentId) && x.status === 'pending')
+          .map(x => ({ ...subOut(x), studentName: studentById(x.studentId).name })).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        students: db.students.filter(s => s.classRoom === tc.classRoom).map(s => ({ ...pubStudent(s), gemCounts: gemCounts(s.id) })),
+        quests: db.quests };
+    },
+    getSubmissionImage: (p, t) => { session(t, ['teacher', 'parent']); const s = db.subs.find(x => x.id === p.subId); return { dataUrl: s && s.image }; },
+    reviewSubmission: (p, t) => {
+      const ss = session(t, ['teacher']);
+      const sub = db.subs.find(x => x.id === p.subId && x.status === 'pending') || err('รายการนี้ถูกตรวจไปแล้ว', 'NOT_FOUND');
+      if (p.approve) approve(sub, ss.userId); else { sub.status = 'returned'; sub.comment = String(p.comment || '').slice(0, 100); }
+      return {};
+    },
+    reviewBulk: (p, t) => {
+      const ss = session(t, ['teacher']); let n = 0;
+      (p.subIds || []).forEach(id => { const sub = db.subs.find(x => x.id === id && x.status === 'pending'); if (sub){ approve(sub, ss.userId); n++; } });
+      return { approved: n };
+    },
+    quickLog: (p, t) => {
+      const ss = session(t, ['teacher']); const s = studentById(p.studentId); const g = gemById(p.gemId);
+      const sub = { id: uid('QL'), studentId: s.id, questId: 'QUICK', questTitle: 'บันทึกด่วนโดยครู', gemId: g.id, type: 'quick', pts: 10,
+        emoji: '⭐', reflection: String(p.note || '').slice(0, 100), image: null, verifyMode: 'teacher', status: 'pending', comment: '', createdAt: now() };
+      approve(sub, ss.userId); db.subs.push(sub);
+      return { gemCounts: gemCounts(s.id) };
+    },
+
+    /* ===== OBEC Central Hub ===== */
+    hubLogin: p => {
+      const map = { '1111': { role:'admin', name:'เจ้าหน้าที่ สพฐ.' }, '2222': { role:'psychologist', name:'นักจิตวิทยา สพฐ.' } };
+      const m = map[p.pin] || err('รหัส PIN ไม่ถูกต้อง (สาธิต: 1111 หรือ 2222)', 'BAD_PIN');
+      return issue('obec', String(p.userId || m.role), { name: m.name, hubRole: m.role });
+    },
+    hubDashboard: (p, t) => {
+      session(t, ['obec']);
+      const { areas, schools } = hubData();
+      let list = schools;
+      if (p.region && p.region !== 'all') list = list.filter(s => s.region === p.region);
+      if (p.area && p.area !== 'all') list = list.filter(s => s.area === p.area);
+      if (p.school && p.school !== 'all') list = list.filter(s => s.dmc === p.school);
+      const sum = k => list.reduce((a, s) => a + s[k], 0);
+      const gems = {}; GEMS.forEach(g => gems[g.id] = list.reduce((a, s) => a + s.gems[g.id], 0));
+      const active = sum('active');
+      const trend = Array.from({ length: 14 }, (_, i) => {
+        const d = new Date(Date.now() - (13 - i) * 864e5);
+        return { date: d.toLocaleDateString('sv-SE', { timeZone:'Asia/Bangkok' }), submissions: Math.round(active * (0.12 + 0.08 * Math.sin(i / 2) + (d.getDay() % 6 === 0 ? -0.07 : 0))) };
+      });
+      return {
+        filters: { regions: REGIONS, areas, schools: schools.map(s => ({ dmc:s.dmc, name:s.name, area:s.area, region:s.region })) },
+        totals: { schools: list.length, students: sum('students'), active, consentRate: sum('students') ? sum('consent') / sum('students') : 0,
+                  parentRate: active ? sum('parents') / active : 0 },
+        gems, core: sum('core'), local: sum('local'), trend,
+        lastSync: new Date(new Date().setHours(0, 5, 0, 0)).toISOString(), suppressed: active < 10
+      };
+    },
+    hubQuests: (p, t) => { session(t, ['obec']); return { quests: db.hubQuests }; },
+    hubSaveQuest: (p, t) => {
+      const ss = session(t, ['obec']); const q = p.quest || {};
+      if (!String(q.title || '').trim()) err('กรุณากรอกชื่อภารกิจ');
+      const item = { id: 'CORE-' + String(db.hubQuests.length + 1).padStart(2, '0') + '-' + Date.now().toString(36).slice(-3).toUpperCase(),
+        title: String(q.title).slice(0, 80), desc: String(q.desc || '').slice(0, 200), gemId: Number(q.gemId) || 1,
+        type: 'core', pts: 20, icon: q.icon || '⭐', status: 'Draft', reviewedBy: '', createdBy: ss.userId, createdAt: now() };
+      db.hubQuests.unshift(item); return { quest: item };
+    },
+    hubSetQuestStatus: (p, t) => {
+      const role = session(t, ['obec']).hubRole;   // สิทธิ์มาจาก token ที่ออกให้ตอนล็อกอิน
+      if (role !== 'psychologist') err('เฉพาะนักจิตวิทยาเท่านั้นที่เปลี่ยนสถานะการรับรองได้', 'FORBIDDEN');
+      const q = db.hubQuests.find(x => x.id === p.id) || err('ไม่พบภารกิจ', 'NOT_FOUND');
+      q.status = p.status === 'Approved' ? 'Approved' : 'Draft'; q.reviewedBy = q.status === 'Approved' ? 'นักจิตวิทยา สพฐ.' : '';
+      // สาธิต: ภารกิจที่อนุมัติแล้วถูก "จ่าย" ลงโรงเรียนทันที (ระบบจริงจะ Sync ทุกเที่ยงคืน)
+      const i = db.quests.findIndex(x => x.id === q.id);
+      if (q.status === 'Approved'){ if (i < 0) db.quests.push({ ...q }); else db.quests[i] = { ...q }; }
+      else if (i >= 0) db.quests.splice(i, 1);
+      return { quest: q };
+    }
+  };
+
+  async function handle(action, payload, hub, token){
+    await sleep(220);   // จำลองความหน่วงเครือข่าย
+    load();
+    const fn = H[action] || err('ไม่รู้จักคำสั่ง: ' + action, 'BAD_ACTION');
+    const out = fn(clone(payload || {}), token);
+    if (action === 'hubLogin') db.sessions[out.token].hubRole = out.user.hubRole;
+    save();
+    return clone(out);
+  }
+  return { handle, reset(){ db = seed(); save(); } };
+})();
+
+/* =============================================================================
+   7) การยืนยันตัวตน (Hybrid Login)
+   ============================================================================= */
+function setSession(data, hub=false){
+  const s = { endpoint: (hub ? App.hubUrl : App.apiUrl) || 'demo', token: data.token, role: data.role, user: data.user };
+  if (hub){ App.hubSession = s; Store.set('bs_hub_session', s); }
+  else { App.session = s; Store.set('bs_session', s); }
+}
+function restoreSessions(){
+  const s = Store.get('bs_session'); if (s && s.endpoint === (App.apiUrl || 'demo')) App.session = s;
+  const h = Store.get('bs_hub_session'); if (h && h.endpoint === (App.hubUrl || 'demo')) App.hubSession = h;
+}
+async function logout(){
+  const role = currentRole();
+  try {
+    if (role === 'obec' && App.hubSession) await api('logout', {}, { hub: true, quiet: true });
+    else if (App.session) await api('logout', {}, { quiet: true });
+  } catch {}
+  if (role === 'obec'){ App.hubSession = null; Store.del('bs_hub_session'); }
+  else { App.session = null; Store.del('bs_session'); }
+  try { if (window.liff && liff.isLoggedIn && liff.isLoggedIn()) liff.logout(); } catch {}
+  goLanding();
+}
+let viewRole = null;
+const currentRole = () => viewRole;
+function goLanding(){ viewRole = null; $('btn-logout').hidden = true; show('scr-landing'); }
+
+/* ---- 7.1 นักเรียน: QR Code ---- */
+async function loginStudentQR(raw){
+  let token = String(raw || '').trim();
+  // บัตรอาจเก็บเป็นลิงก์เต็ม (https://.../?api=...&qr=TOKEN) หรือเป็นรหัสล้วน
+  try {
+    const u = new URL(token);
+    const t = u.searchParams.get('qr'); const a = u.searchParams.get('api');
+    // ยอมรับ api จากบัตรเฉพาะเมื่อเครื่องนี้ยังไม่เคยเชื่อมโรงเรียน (กันบัตรปลอมเปลี่ยนเซิร์ฟเวอร์)
+    if (a && !App.apiUrl && validEndpoint(a)){ Store.set('bs_api', a); App.apiUrl = a; await loadSchoolInfo(); }
+    if (t) token = t;
+  } catch {}
+  if (!token){ toast('ไม่พบรหัสในบัตร'); return; }
+  const data = await safe(() => api('loginStudentQR', { qrToken: token }));
+  if (data){ setSession(data); enterRole('student'); }
+}
+
+/* ---- 7.2 นักเรียน: Picture PIN ---- */
+const Pic = { classRoom: null, studentId: null, chosen: [] };
+async function startPicLogin(){
+  Pic.classRoom = Pic.studentId = null; Pic.chosen = [];
+  $('pic-step2').hidden = $('pic-step3').hidden = true; $('pic-step1').hidden = false;
+  const data = await safe(() => api('getClassList'));
+  if (!data) return;
+  $('class-tiles').innerHTML = data.classes.length ? data.classes.map(c =>
+    `<button class="tile" data-act="pic-class" data-id="${esc(c)}"><span class="big">🏫</span>${esc(c)}</button>`).join('')
+    : '<div class="empty" style="grid-column:1/-1">ยังไม่มีรายชื่อห้องเรียน</div>';
+}
+async function picPickClass(c){
+  Pic.classRoom = c;
+  const data = await safe(() => api('getRoster', { classRoom: c }));
+  if (!data) return;
+  $('pic-step1').hidden = true; $('pic-step2').hidden = false;
+  $('roster-tiles').innerHTML = data.students.map(s =>
+    `<button class="tile" data-act="pic-student" data-id="${esc(s.id)}"><span class="big" style="width:56px;height:56px;margin:0 auto">${avatarSVG({ charId:s.charId, skinIdx:1, hairIdx:0, equipped:[] }, 56)}</span>${esc(s.nickname)}</button>`).join('');
+}
+function picPickStudent(id){
+  Pic.studentId = id; Pic.chosen = [];
+  $('pic-step2').hidden = true; $('pic-step3').hidden = false;
+  renderPicPad();
+}
+function renderPicPad(){
+  $('pic-chosen').innerHTML = [0, 1].map(i => `<span style="width:54px;height:54px;border-radius:16px;background:#fff;border:2px dashed #93c5fd;display:flex;align-items:center;justify-content:center;font-size:1.8rem">${Pic.chosen[i] ? PICS.find(p => p.id === Pic.chosen[i]).e : ''}</span>`).join('');
+  $('pic-tiles').innerHTML = PICS.map(p => `<button class="tile" data-act="pic-pick" data-id="${p.id}"><span class="big">${p.e}</span>${p.n}</button>`).join('');
+}
+async function picPick(id){
+  if (Pic.chosen.length >= 2) return;
+  Pic.chosen.push(id); renderPicPad();
+  if (Pic.chosen.length === 2){
+    const data = await safe(() => api('loginStudentPic', { studentId: Pic.studentId, pics: Pic.chosen }));
+    if (data){ setSession(data); enterRole('student'); }
+    else { await sleep(400); Pic.chosen = []; renderPicPad(); }
+  }
+}
+
+/* ---- 7.3 เครื่องสแกน QR (BarcodeDetector → สำรองด้วย jsQR) ---- */
+const QR = {
+  stream: null, running: false, detector: null,
+  async start(){
+    if (this.running) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('อุปกรณ์นี้เปิดกล้องไม่ได้ ใช้การพิมพ์รหัสแทน'); return; }
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    } catch { toast('ไม่ได้รับอนุญาตให้ใช้กล้อง (ต้องเปิดผ่าน https)'); return; }
+    const v = $('qr-video'); v.srcObject = this.stream; await v.play().catch(() => {});
+    this.running = true;
+    if ('BarcodeDetector' in window){
+      try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) this.detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch {}
+    }
+    if (!this.detector){ try { await loadScript(CFG.JSQR_URL); } catch (e) { toast(e.message); this.stop(); return; } }
+    this.loop();
+  },
+  async loop(){
+    const v = $('qr-video'), c = $('qr-canvas');
+    while (this.running){
+      await sleep(260);
+      if (!this.running || v.readyState < 2) continue;
+      let text = null;
+      try {
+        if (this.detector){ const codes = await this.detector.detect(v); if (codes.length) text = codes[0].rawValue; }
+        else if (window.jsQR){
+          const w = 360, h = Math.round(v.videoHeight / v.videoWidth * w) || 360;
+          c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(v, 0, 0, w, h); const img = ctx.getImageData(0, 0, w, h);
+          const r = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' }); if (r) text = r.data;
+        }
+      } catch {}
+      if (text){ this.stop(); if (navigator.vibrate) navigator.vibrate(80); await loginStudentQR(text); }
+    }
+  },
+  stop(){
+    this.running = false;
+    if (this.stream){ this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+    const v = $('qr-video'); if (v) v.srcObject = null;
+  }
+};
+
+/* ---- 7.4 ผู้ใหญ่: PIN 4 หลัก ---- */
+const Adult = { role: null, pin: '' };
+function openAdultLogin(role){
+  Adult.role = role; Adult.pin = '';
+  const cfg = {
+    parent:  { t:'👨‍👩‍👧 ผู้ปกครอง', s:'ยืนยันภารกิจของลูก และจัดการความยินยอม (PDPA)', l:'รหัสนักเรียนของบุตรหลาน', d:'สาธิต: 69001 / PIN 1234' },
+    teacher: { t:'👩‍🏫 ครูประจำชั้น', s:'ตรวจภารกิจ บันทึกด่วน และสรุป ปพ.5', l:'รหัสครู', d:'สาธิต: T01 / PIN 1234' },
+    obec:    { t:'🏛️ สพฐ. ส่วนกลาง', s:'Dashboard ระดับประเทศ และคลังภารกิจกลาง', l:'รหัสเจ้าหน้าที่', d:'สาธิต: admin / PIN 1111 • นักจิตวิทยา psy / PIN 2222' }
+  }[role];
+  $('adult-title').textContent = cfg.t; $('adult-sub').textContent = cfg.s; $('adult-id-label').textContent = cfg.l;
+  $('adult-id').value = Store.get('bs_last_id_' + role, '') || '';
+  $('adult-demo-hint').textContent = (role === 'obec' ? App.hubDemo : App.demo) ? '🎮 ' + cfg.d : '';
+  $('line-box').hidden = role === 'obec' || !App.liffId;
+  renderPinDots();
+  show('scr-login-adult');
+}
+function renderPinDots(){ $('pin-dots').innerHTML = [0,1,2,3].map(i => `<i class="${i < Adult.pin.length ? 'f' : ''}"></i>`).join(''); }
+function renderKeypad(){
+  $('keypad').innerHTML = ['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k =>
+    `<button data-act="key" data-id="${k}" aria-label="${k}">${k}</button>`).join('');
+}
+async function pressKey(k){
+  if (k === 'C') Adult.pin = ''; else if (k === '⌫') Adult.pin = Adult.pin.slice(0, -1);
+  else if (Adult.pin.length < 4) Adult.pin += k;
+  renderPinDots();
+  if (Adult.pin.length === 4){
+    const userId = $('adult-id').value.trim();
+    if (!userId){ toast('กรุณากรอกรหัสผู้ใช้ก่อน'); Adult.pin = ''; renderPinDots(); return; }
+    const pin = Adult.pin; Adult.pin = ''; renderPinDots();
+    const hub = Adult.role === 'obec';
+    const data = await safe(() => hub ? api('hubLogin', { userId, pin }, { hub: true }) : api('loginPin', { role: Adult.role, userId, pin }));
+    if (data){ Store.set('bs_last_id_' + Adult.role, userId); setSession(data, hub); if (!hub) tryLinkLine(); enterRole(Adult.role); }
+  }
+}
+/* เปิดผ่านแอป LINE + ล็อกอินด้วย PIN สำเร็จ → ผูกบัญชี LINE ให้อัตโนมัติ (ครั้งต่อไปกดปุ่ม LINE ได้เลย) */
+async function tryLinkLine(){
+  if (!App.liffId) return;
+  try {
+    await initLiff();
+    if (!liff.isInClient() || !liff.isLoggedIn()) return;
+    const idToken = liff.getIDToken(); if (!idToken) return;
+    await api('linkLine', { idToken }, { quiet: true });
+    toast('🔗 ผูกบัญชี LINE แล้ว ครั้งต่อไปกดปุ่ม LINE ได้เลย');
+  } catch {}
+}
+
+/* ---- 7.5 ผู้ใหญ่: LINE LIFF ---- */
+async function initLiff(){
+  if (!App.liffId) return false;
+  await loadScript(CFG.LIFF_SDK);
+  await liff.init({ liffId: App.liffId });
+  return true;
+}
+async function lineLogin(role){
+  try {
+    loading(true);
+    if (!(await initLiff())) { toast('โรงเรียนยังไม่ได้ตั้งค่า LINE LIFF'); return; }
+    if (!liff.isLoggedIn()){
+      SStore.set('bs_liff_role', role);              // จำบทบาทไว้ หลัง LINE redirect กลับมาจะทำต่อ
+      liff.login({ redirectUri: location.href });
+      return;
+    }
+    await finishLine(role);
+  } catch (e) { toast('⚠️ LINE: ' + e.message); }
+  finally { loading(false); }
+}
+async function finishLine(role){
+  const idToken = liff.getIDToken();
+  if (!idToken){ toast('LIFF ต้องเปิดสิทธิ์ openid ก่อน'); return; }
+  const data = await safe(() => api('loginLine', { role, idToken }));
+  if (data){ setSession(data); enterRole(role); }
+}
+
+/* =============================================================================
+   8) ย่อรูปด้วย HTML5 Canvas (< 800px, < 150KB) ก่อนส่ง Base64
+   ============================================================================= */
+async function compressImage(file){
+  if (!file || !/^image\//.test(file.type || 'image/')) throw new Error('กรุณาเลือกไฟล์รูปภาพ');
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }   // หมุนตาม EXIF อัตโนมัติ
+  catch {
+    src = await new Promise((res, rej) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่อีกครั้ง')); };
+      img.src = url;
+    });
+  }
+  const W = src.width, H = src.height;
+  let scale = Math.min(1, CFG.MAX_IMG_PX / Math.max(W, H));
+  let quality = 0.82, dataUrl = '', bytes = 0, w = 0, h = 0;
+  const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+  for (let i = 0; i < 10; i++){
+    w = Math.max(1, Math.round(W * scale)); h = Math.max(1, Math.round(H * scale));
+    canvas.width = w; canvas.height = h;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);    // พื้นขาว (กรณี PNG โปร่งใส)
+    ctx.drawImage(src, 0, 0, w, h);
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+    bytes = Math.ceil((dataUrl.length - dataUrl.indexOf(',') - 1) * 3 / 4);
+    if (bytes <= CFG.MAX_IMG_BYTES) break;
+    if (quality > 0.52) quality -= 0.1; else scale *= 0.82;    // ลดคุณภาพก่อน แล้วค่อยลดขนาด
+  }
+  if (src.close) src.close();
+  if (bytes > CFG.MAX_IMG_BYTES) throw new Error('รูปใหญ่เกินไป ลองถ่ายใหม่ใกล้ ๆ');
+  return { dataUrl, base64: dataUrl.split(',')[1], mime: 'image/jpeg', bytes, w, h };
+}
+
+/* =============================================================================
+   9) กราฟิก: โล่ 8 Gems และ Avatar (SVG สร้างด้วยโค้ด)
+   ============================================================================= */
+function shieldSVG(counts){
+  const unlocked = GEMS.filter(g => (counts[g.id] || 0) > 0).map(g => g.id);
+  const full = unlocked.length === 8;
+  const gems = GEMS.map(g => {
+    const on = unlocked.includes(g.id); const [x, y] = g.pos;
+    return `<g class="gem ${on ? 'on' : 'off'}" data-act="gem" data-id="${g.id}" role="button" aria-label="${esc(g.name)}">
+      <polygon points="${x},${y - 25} ${x + 22},${y - 10} ${x + 22},${y + 12} ${x},${y + 26} ${x - 22},${y + 12} ${x - 22},${y - 10}" fill="${on ? g.color : '#cbd5e1'}" stroke="#fff" stroke-width="3"/>
+      <polygon points="${x},${y - 17} ${x + 15},${y - 7} ${x + 15},${y + 8} ${x},${y + 18} ${x - 15},${y + 8} ${x - 15},${y - 7}" fill="${on ? g.bg : '#e2e8f0'}" opacity=".93"/>
+      <text x="${x}" y="${y + 7}" text-anchor="middle" font-size="18">${g.icon}</text>
+      ${on ? `<circle class="sparkle" cx="${x + 14}" cy="${y - 16}" r="3" fill="#fff"/>` : ''}
+      ${on && counts[g.id] > 1 ? `<g><circle cx="${x + 20}" cy="${y + 18}" r="9" fill="#0f172a"/><text x="${x + 20}" y="${y + 22}" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">${counts[g.id]}</text></g>` : ''}
+      <title>${esc(g.name)} — ${on ? 'ปลดล็อกแล้ว ' + counts[g.id] + ' ครั้ง' : 'แตะเพื่อไปทำภารกิจ'}</title></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 300 315" class="${full ? 'rainbow' : ''}" style="width:100%;height:auto">
+    <defs>
+      <linearGradient id="gC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0f2fe"/><stop offset=".5" stop-color="#f5f3ff"/><stop offset="1" stop-color="#d1fae5"/></linearGradient>
+      <linearGradient id="gR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset=".35" stop-color="#bae6fd"/><stop offset=".7" stop-color="#e9d5ff"/><stop offset="1" stop-color="#86efac"/></linearGradient>
+    </defs>
+    <path d="M150 10 L270 56 L255 186 C249 240 202 283 150 304 C98 283 51 240 45 186 L30 56 Z" fill="url(#${full ? 'gR' : 'gC'})" stroke="${full ? '#f59e0b' : '#fff'}" stroke-width="6"/>
+    <path d="M150 30 L250 68 L237 182 C232 227 192 263 150 282 C108 263 68 227 63 182 L50 68 Z" fill="rgba(255,255,255,.45)" stroke="rgba(148,163,184,.35)" stroke-width="2"/>
+    <g stroke="rgba(148,163,184,.28)" stroke-width="1.5" fill="none">
+      ${GEMS.map(g => `<line x1="150" y1="162" x2="${g.pos[0]}" y2="${g.pos[1]}"/>`).join('')}
+    </g>
+    <polygon points="150,120 186,162 150,206 114,162" fill="rgba(255,255,255,.9)" stroke="#93c5fd" stroke-width="2.5"/>
+    <text x="150" y="173" text-anchor="middle" font-size="30">${full ? '👑' : '🛡️'}</text>
+    ${gems}
+  </svg>`;
+}
+function avatarSVG(av, size){
+  const ch = CHARACTERS.find(c => c.id === av.charId) || CHARACTERS[0];
+  const skin = SKIN[av.skinIdx | 0] || SKIN[1], hair = HAIR[av.hairIdx | 0] || HAIR[0], eq = av.equipped || [];
+  const has = id => eq.includes(id);
+  const hairShape = {
+    short: `<path d="M56 64 C56 32,124 32,124 64 C112 50,68 50,56 64 Z" fill="${hair}"/>`,
+    long:  `<path d="M54 66 C52 30,128 30,126 66 L128 104 C120 96,118 80,118 70 C104 54,76 54,62 70 C62 80,60 96,52 104 Z" fill="${hair}"/>`,
+    pony:  `<path d="M56 64 C56 32,124 32,124 64 C112 50,68 50,56 64 Z" fill="${hair}"/><ellipse cx="128" cy="62" rx="9" ry="20" fill="${hair}"/>`
+  }[ch.hair];
+  const extra = {
+    tie:  `<path d="M90 104 L84 118 L90 134 L96 118 Z" fill="#1d4ed8"/>`,
+    bow:  `<path d="M74 40 L64 32 L64 48 Z M74 40 L84 32 L84 48 Z" fill="#ec4899"/><path d="M90 104 L84 112 L96 112 Z" fill="#1e3a8a"/>`,
+    sash: `<path d="M66 106 L114 148" stroke="#b91c1c" stroke-width="8" stroke-linecap="round"/>`,
+    band: `<rect x="58" y="44" width="64" height="7" rx="3" fill="#10b981"/>`
+  }[ch.extra];
+  return `<svg viewBox="0 0 180 200" width="${size}" height="${size}" aria-hidden="true">
+    ${has('aura') ? '<circle cx="90" cy="106" r="80" fill="none" stroke="#fbbf24" stroke-width="4" stroke-dasharray="8 6" opacity=".85"/>' : ''}
+    ${has('wings') ? '<path d="M48 112 C10 84,8 140,48 148 Z M132 112 C170 84,172 140,132 148 Z" fill="#bae6fd" stroke="#38bdf8" stroke-width="2"/>' : ''}
+    ${has('cape') ? '<path d="M60 106 L36 180 L144 180 L120 106 Z" fill="#818cf8" opacity=".85"/>' : ''}
+    <rect x="64" y="102" width="52" height="52" rx="14" fill="${ch.shirt}" stroke="#cbd5e1" stroke-width="2"/>
+    <rect x="64" y="142" width="52" height="28" rx="8" fill="${ch.bottom}"/>
+    <rect x="70" y="168" width="14" height="18" rx="6" fill="${skin}"/><rect x="96" y="168" width="14" height="18" rx="6" fill="${skin}"/>
+    <rect x="46" y="108" width="16" height="38" rx="8" fill="${skin}"/><rect x="118" y="108" width="16" height="38" rx="8" fill="${skin}"/>
+    ${has('gloves') ? '<circle cx="54" cy="146" r="9" fill="#10b981"/><circle cx="126" cy="146" r="9" fill="#10b981"/>' : ''}
+    ${extra}
+    <circle cx="90" cy="68" r="34" fill="${skin}"/>
+    ${hairShape}
+    <circle cx="78" cy="70" r="3.6" fill="#0f172a"/><circle cx="102" cy="70" r="3.6" fill="#0f172a"/>
+    <circle cx="72" cy="80" r="4" fill="#fda4af" opacity=".6"/><circle cx="108" cy="80" r="4" fill="#fda4af" opacity=".6"/>
+    <path d="M80 82 Q90 91 100 82" fill="none" stroke="#be123c" stroke-width="3" stroke-linecap="round"/>
+    ${has('glasses') ? '<rect x="67" y="62" width="20" height="14" rx="4" fill="none" stroke="#2563eb" stroke-width="2.5"/><rect x="93" y="62" width="20" height="14" rx="4" fill="none" stroke="#2563eb" stroke-width="2.5"/><line x1="87" y1="69" x2="93" y2="69" stroke="#2563eb" stroke-width="2.5"/>' : ''}
+    ${has('badge') ? '<text x="100" y="128" font-size="14">🎖️</text>' : ''}
+    ${has('pet') ? '<text x="134" y="98" font-size="24">🐦</text>' : ''}
+    ${has('crown') ? '<text x="90" y="36" text-anchor="middle" font-size="30">👑</text>' : ''}
+  </svg>`;
+}
+const gemsUnlocked = counts => GEMS.filter(g => (counts[g.id] || 0) > 0).length;
+function rankOf(n){ return n >= 8 ? '💎 Diamond' : n >= 6 ? '💠 Platinum' : n >= 4 ? '🥇 Gold' : n >= 2 ? '🥈 Silver' : '🥉 Bronze'; }
+
+/* =============================================================================
+   10) โหมดนักเรียน
+   ============================================================================= */
+const St = { home: null, tab: 'shield', avatarDraft: null, modalQuest: null, photo: null, emoji: '😊', vm: 'teacher' };
+
+async function loadStudent(celebrate){
+  const prev = St.home ? gemsUnlocked(St.home.gemCounts) : null;
+  const data = await safe(() => api('getStudentHome'));
+  if (!data) return;
+  St.home = data;
+  St.avatarDraft = clone(data.student.avatar);
+  renderStudent();
+  const now = gemsUnlocked(data.gemCounts);
+  if (celebrate && prev !== null && now > prev){
+    confetti(); toast(now === 8 ? '👑 สุดยอด! เกราะคุณธรรมครบ 8 อัญมณีแล้ว!' : '💎 ปลดล็อกอัญมณีใหม่แล้ว!');
+  }
+}
+function renderStudent(){
+  const h = St.home; if (!h) return;
+  const s = h.student, n = gemsUnlocked(h.gemCounts);
+  $('st-name').textContent = s.nickname || s.name;
+  $('st-class').textContent = `${s.classRoom} • ${App.school ? App.school.name : ''}`;
+  $('st-rank').textContent = rankOf(n);
+  $('st-mini-av').innerHTML = avatarSVG(s.avatar, 46);
+  $('shield-svg').innerHTML = shieldSVG(h.gemCounts);
+  $('gem-n').textContent = n; $('pts-n').textContent = fmt(s.pts);
+  $('gem-bar').style.width = (n / 8 * 100) + '%';
+  $('shield-sub').textContent = n === 8 ? '🎉 เกราะสมบูรณ์ Rainbow-Gold แล้ว!' : 'แตะอัญมณีสีเทา เพื่อไปทำภารกิจปลดล็อก!';
+  // แจ้งเตือน: งานที่ครูส่งกลับ / รอผู้ปกครอง / ยังไม่มีความยินยอม
+  const alerts = [];
+  const returned = h.subs.filter(x => x.status === 'returned').slice(0, 2);
+  returned.forEach(x => alerts.push(`<div class="notice notice-warn" style="margin-bottom:8px"><span>↩️</span><span><b>${esc(x.questTitle)}</b> — ${esc(x.comment || 'ลองทำใหม่อีกนิดนะ')}</span></div>`));
+  const waitP = h.subs.filter(x => x.status === 'pending_parent').length;
+  if (waitP) alerts.push(`<div class="notice notice-info" style="margin-bottom:8px"><span>💬</span><span>มี ${waitP} ภารกิจรอผู้ปกครองยืนยันทาง LINE</span></div>`);
+  if (!s.consent) alerts.push(`<div class="notice notice-info" style="margin-bottom:8px"><span>🔒</span><span>ยังส่งรูปไม่ได้ ให้ผู้ปกครองกด “ยินยอม” ก่อนนะ (ส่งเป็นข้อความได้)</span></div>`);
+  $('st-alerts').innerHTML = alerts.join('');
+  renderQuests(); renderBuffs(); renderAvatarStudio();
+}
+function switchStTab(tab){
+  St.tab = tab;
+  ['shield', 'quests', 'buffs', 'avatar'].forEach(t => { $('st-tab-' + t).hidden = t !== tab; });
+  document.querySelectorAll('#st-nav button').forEach(b => b.classList.toggle('on', b.dataset.id === tab));
+  window.scrollTo(0, 0);
+}
+function questStatus(qid){
+  const subs = St.home.subs.filter(x => x.questId === qid);  // เรียงใหม่สุดก่อนแล้ว
+  return subs[0] ? subs[0].status : null;
+}
+function renderQuests(gemFilter){
+  const h = St.home; const f = $('quest-filter').value;
+  let list = h.quests.filter(q => f === 'all' || q.type === f);
+  if (gemFilter) list = list.filter(q => q.gemId === gemFilter).concat(list.filter(q => q.gemId !== gemFilter));
+  $('quest-list').innerHTML = list.length ? list.map(q => {
+    const g = gemById(q.gemId), st = questStatus(q.id), done = (h.gemCounts[q.gemId] || 0) > 0;
+    const tag = st === 'pending' ? '<span class="tag tag-pending">⏳ รอครูตรวจ</span>'
+      : st === 'pending_parent' ? '<span class="tag tag-pending">💬 รอผู้ปกครอง</span>'
+      : st === 'returned' ? '<span class="tag tag-return">↩️ ลองใหม่</span>'
+      : st === 'approved' ? '<span class="tag tag-done">✓ สำเร็จ</span>' : '';
+    const waiting = st === 'pending' || st === 'pending_parent';
+    return `<div class="q-card" ${gemFilter === q.gemId ? 'style="border-color:' + g.color + '"' : ''}>
+      <div class="q-ico" style="background:${g.bg}">${esc(q.icon || g.icon)}</div>
+      <div class="q-body">
+        <div class="row" style="gap:4px;margin-bottom:2px"><span class="tag ${q.type === 'core' ? 'tag-core' : 'tag-local'}">${q.type === 'core' ? '⭐ หลัก' : '🏡 บ้านเรา'}</span><span class="tag" style="background:${g.bg};color:${g.color}">${g.icon} ${esc(g.short)}</span>${tag}</div>
+        <div class="q-title">${esc(q.title)}</div><div class="q-desc">${esc(q.desc)}</div>
+      </div>
+      <button class="btn btn-sm ${waiting ? 'btn-outline' : done ? 'btn-outline' : 'btn-primary'}" data-act="quest-open" data-id="${esc(q.id)}" ${waiting ? 'disabled' : ''}>${waiting ? 'รอ…' : st === 'approved' ? 'ทำซ้ำ' : 'ส่งงาน'}</button>
+    </div>`;
+  }).join('') : '<div class="empty"><span class="big">🗺️</span>ยังไม่มีภารกิจ</div>';
+}
+function renderBuffs(){
+  const done = St.home.buffsToday || [];
+  const tile = (b, kind) => `<div class="buff ${kind === 'bad' ? 'bad' : ''} ${done.includes(b.id) ? 'done' : ''}" data-act="buff" data-id="${b.id}" data-kind="${kind}" role="button">
+    <span class="big">${b.icon}</span><div style="font-weight:700;font-size:.82rem">${b.label}</div>
+    <div class="tiny" style="color:${done.includes(b.id) ? '#059669' : kind === 'bad' ? '#dc2626' : '#2563eb'}">${done.includes(b.id) ? '✓ ทำแล้ววันนี้' : '+' + BUFF_PTS[kind === 'bad' ? 'bad' : 'power'] + ' PT'}</div></div>`;
+  $('powerup-grid').innerHTML = POWERUPS.map(b => tile(b, 'power')).join('');
+  $('badguy-grid').innerHTML = BADGUYS.map(b => tile(b, 'bad')).join('');
+}
+async function tapBuff(id, kind){
+  if ((St.home.buffsToday || []).includes(id)) return;
+  const data = await safe(() => api('logBuff', { buffId: id, kind }));
+  if (!data) return;
+  St.home.buffsToday = data.buffsToday; St.home.student.pts = data.pts;
+  $('pts-n').textContent = fmt(data.pts); renderBuffs();
+  toast(`⚡ เยี่ยมมาก! +${BUFF_PTS[kind === 'bad' ? 'bad' : 'power']} พลังเกราะ`);
+}
+function renderAvatarStudio(){
+  const av = St.avatarDraft, n = gemsUnlocked(St.home.gemCounts);
+  $('av-big').innerHTML = avatarSVG(av, 190);
+  $('char-grid').innerHTML = CHARACTERS.map(c => `<div class="pick ${av.charId === c.id ? 'on' : ''}" data-act="av-char" data-id="${c.id}" role="button">
+    <span class="big" style="height:44px">${avatarSVG({ charId:c.id, skinIdx:av.skinIdx, hairIdx:av.hairIdx, equipped:[] }, 44)}</span>${c.name}</div>`).join('');
+  $('armor-grid').innerHTML = ARMOR.map(a => {
+    const open = n >= a.req, on = av.equipped.includes(a.id);
+    return `<div class="pick ${on ? 'on' : ''} ${open ? '' : 'lock'}" data-act="av-armor" data-id="${a.id}" role="button">
+      <span class="big">${open ? a.icon : '🔒'}</span>${a.name}<div class="tiny">${open ? (on ? 'สวมอยู่' : 'แตะใส่') : 'ใช้ ' + a.req + ' Gem'}</div></div>`;
+  }).join('');
+}
+
+/* ---- Modal ส่งภารกิจ ---- */
+function openSubmit(qid){
+  const q = St.home.quests.find(x => x.id === qid); if (!q) return;
+  St.modalQuest = q; St.photo = null; St.emoji = '😊';
+  $('ms-title').textContent = '🗺️ ' + q.title; $('ms-desc').textContent = q.desc;
+  $('ms-text').value = ''; $('ms-pin').value = ''; $('ms-file').value = '';
+  $('ms-drop').innerHTML = '<span style="font-size:2rem">📸</span><span class="muted">แตะเพื่อถ่าย/เลือกรูป</span><span class="tiny">ถ่ายผลงาน ไม่จำเป็นต้องเห็นหน้า</span>';
+  $('ms-photo-info').textContent = '';
+  const consent = !!St.home.student.consent, noPhoto = q.photo === 'none';
+  St.noPhoto = noPhoto;
+  // ภารกิจเรื่องเพื่อน/การกลั่นแกล้ง (photo=none) ส่งเป็นข้อความเท่านั้น เพื่อไม่ให้มีรูปของเพื่อนในระบบ
+  $('ms-photo-box').hidden = !consent || noPhoto; $('ms-noconsent').hidden = consent || noPhoto;
+  $('ms-textonly').hidden = !noPhoto;
+  $('ms-emoji').innerHTML = EMOJIS.map(e => `<button data-act="ms-emoji" data-id="${e}" class="${e === St.emoji ? 'on' : ''}">${e}</button>`).join('');
+  setVM('teacher');
+  openModal('modal-submit');
+}
+function setVM(m){
+  St.vm = m;
+  document.querySelectorAll('#ms-vm button').forEach(b => b.classList.toggle('on', b.dataset.id === m));
+  $('ms-pin-box').hidden = m !== 'parent_pin';
+}
+async function onPhotoPicked(file){
+  if (!file) return;
+  $('ms-photo-info').textContent = '⏳ กำลังย่อรูป…';
+  try {
+    St.photo = await compressImage(file);
+    $('ms-drop').innerHTML = `<img src="${St.photo.dataUrl}" alt="ตัวอย่างรูป">`;
+    $('ms-photo-info').textContent = `✅ พร้อมส่ง ${St.photo.w}×${St.photo.h}px • ${Math.round(St.photo.bytes / 1024)} KB (แตะรูปเพื่อเปลี่ยน)`;
+  } catch (e) { St.photo = null; $('ms-photo-info').textContent = '⚠️ ' + e.message; }
+}
+async function sendSubmit(){
+  const q = St.modalQuest; const text = $('ms-text').value.trim();
+  if ((!St.photo || St.noPhoto) && !text){ toast('แนบรูป หรือเล่าสั้น ๆ อย่างน้อย 1 อย่างนะ 🙂'); return; }
+  const payload = { questId: q.id, emoji: St.emoji, reflection: text, verifyMode: St.vm };
+  if (St.vm === 'parent_pin'){
+    const pin = $('ms-pin').value.trim();
+    if (!/^\d{4}$/.test(pin)){ toast('PIN ผู้ปกครองต้องเป็นตัวเลข 4 หลัก'); return; }
+    payload.parentPin = pin;
+  }
+  if (St.photo && St.home.student.consent && !St.noPhoto){ payload.image = St.photo.base64; payload.mime = St.photo.mime; }
+  $('ms-send').disabled = true;
+  const data = await safe(() => api('submitQuest', payload));
+  $('ms-send').disabled = false;
+  if (!data) return;
+  closeModal('modal-submit');
+  toast(data.status === 'approved' ? '🎉 ผู้ปกครองยืนยันแล้ว! ได้อัญมณีทันที' : data.status === 'pending_parent' ? '💬 ส่งแล้ว! รอผู้ปกครองยืนยันทาง LINE' : '📬 ส่งให้คุณครูแล้ว รอตรวจนะ');
+  await loadStudent(true);
+  if (data.status === 'approved') switchStTab('shield');
+}
+
+/* =============================================================================
+   11) โหมดผู้ปกครอง (ยืนยันภารกิจ + ความยินยอม PDPA)
+   ============================================================================= */
+async function loadParent(){
+  const data = await safe(() => api('getParentHome'));
+  if (!data) return;
+  $('parent-root').innerHTML = data.children.map(c => {
+    const s = c.student, n = gemsUnlocked(c.gemCounts);
+    return `<div class="glass pad">
+      <div class="row" style="gap:12px"><div class="mini-av" style="width:64px;height:64px">${avatarSVG(s.avatar, 62)}</div>
+        <div><h3>${esc(s.name)}</h3><div class="muted">${esc(s.classRoom)} • 💎 ${n}/8 อัญมณี • ⚡ ${fmt(s.pts)} PT</div></div></div>
+      <div class="pbar"><div style="width:${n / 8 * 100}%"></div></div>
+      <div class="row" style="gap:4px;margin-top:6px">${GEMS.map(g => `<span class="tag" style="background:${c.gemCounts[g.id] ? g.bg : '#f1f5f9'};color:${c.gemCounts[g.id] ? g.color : '#94a3b8'}">${g.icon} ${c.gemCounts[g.id] || 0}</span>`).join('')}</div>
+    </div>
+    <div class="glass pad">
+      <div class="row between"><div><h3>🔒 ความยินยอม PDPA</h3><div class="muted">อนุญาตให้ลูกส่ง “รูปผลงาน” เก็บในระบบของโรงเรียน (ไม่ส่งออกนอกโรงเรียน ถอนได้ทุกเมื่อ และรูปจะถูกลบ)</div></div>
+        <button class="switch ${s.consent ? 'on' : ''}" data-act="p-consent" data-id="${esc(s.id)}" data-on="${s.consent ? 1 : 0}" aria-label="สลับความยินยอม"></button></div>
+    </div>
+    <div class="glass pad">
+      <h3>💬 ภารกิจรอคุณยืนยัน (${c.pendingParent.length})</h3>
+      ${c.pendingParent.length ? c.pendingParent.map(x => {
+        const g = gemById(x.gemId);
+        return `<div class="q-card" style="margin-top:10px"><div class="q-ico" style="background:${g.bg}">${g.icon}</div>
+          <div class="q-body"><div class="q-title">${esc(x.questTitle)}</div><div class="q-desc">${esc(x.emoji)} ${esc(x.reflection)}</div><div class="tiny">${timeAgo(x.createdAt)}</div></div>
+          <div class="row" style="flex-direction:column;gap:6px"><button class="btn btn-sm btn-success" data-act="p-confirm" data-id="${esc(x.id)}" data-ok="1">✅ ใช่ ลูกทำจริง</button>
+          <button class="btn btn-sm btn-outline" data-act="p-confirm" data-id="${esc(x.id)}" data-ok="0">↩️ ให้ลองใหม่</button></div></div>`;
+      }).join('') : '<div class="empty" style="padding:14px">✨ ไม่มีรายการรอยืนยัน</div>'}
+    </div>`;
+  }).join('');
+}
+
+/* =============================================================================
+   12) โหมดครูประจำชั้น (คิวตรวจ / Quick-Log / ปพ.5 / ความยินยอม)
+   ============================================================================= */
+const T = { home: null, tab: 'queue', imgCache: {} };
+async function loadTeacher(){
+  const data = await safe(() => api('getTeacherHome'));
+  if (!data) return;
+  T.home = data;
+  $('t-title').textContent = `👩‍🏫 ${data.teacher.name} • ห้อง ${data.classRoom}`;
+  renderTeacher();
+}
+function switchTTab(tab){
+  T.tab = tab;
+  ['queue', 'quick', 'pp5', 'students'].forEach(t => { $('t-tab-' + t).hidden = t !== tab; });
+  document.querySelectorAll('#t-tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === tab));
+}
+function renderTeacher(){
+  const h = T.home; $('t-badge').textContent = h.queue.length;
+  /* ----- คิวตรวจ ----- */
+  $('t-tab-queue').innerHTML = h.queue.length ? `
+    <div class="row between" style="margin-bottom:10px"><span class="muted">เรียงจากส่งก่อน • อนุมัติ = 1 คลิก</span>
+      <button class="btn btn-sm btn-success" data-act="t-bulk">✅ อนุมัติทั้งหมด (${h.queue.length})</button></div>
+    ${h.queue.map(x => { const g = gemById(x.gemId); return `
+    <div class="rv-card" id="rv-${esc(x.id)}">
+      <div class="rv-img" data-act="t-zoom" data-id="${esc(x.id)}">${x.hasImage ? '<span class="tiny">⏳</span>' : '<span title="ไม่มีรูป">📝</span>'}</div>
+      <div>
+        <div style="font-weight:700">${esc(x.studentName)} • <span style="color:#2563eb">${esc(x.questTitle)}</span></div>
+        <div style="margin:4px 0;font-size:.88rem">“${esc(x.emoji)} ${esc(x.reflection || '(ไม่มีข้อความ)')}”</div>
+        <span class="tag" style="background:${g.bg};color:${g.color}">${g.icon} ${esc(g.name)}</span>
+        <span class="tiny">🕒 ${timeAgo(x.createdAt)}</span>
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-sm btn-success" data-act="t-approve" data-id="${esc(x.id)}">✅ อนุมัติ</button>
+          <button class="btn btn-sm btn-outline" data-act="t-return-open" data-id="${esc(x.id)}">↩️ ส่งกลับ</button>
+        </div>
+        <div class="chips" id="rc-${esc(x.id)}" hidden>
+          ${['รูปยังไม่ชัด ลองถ่ายใหม่นะ', 'ยังไม่ตรงภารกิจ ลองอ่านกติกาอีกครั้ง', 'เล่าเพิ่มอีกนิดได้ไหม'].map(r => `<button class="btn btn-sm btn-warning" data-act="t-return" data-id="${esc(x.id)}" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}
+        </div>
+      </div>
+    </div>`; }).join('')}` : '<div class="empty"><span class="big">✨</span>ตรวจครบแล้ว ไม่มีงานค้าง!</div>';
+  loadQueueImages();
+
+  /* ----- บันทึกด่วน ----- */
+  $('t-tab-quick').innerHTML = `<div class="glass pad" style="background:rgba(255,255,255,.9)">
+    <h3 style="margin-bottom:10px">⚡ บันทึกความดีด่วนในห้องเรียน</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px">
+      <div><label class="lb">นักเรียน</label><select id="ql-student">${h.students.map(s => `<option value="${esc(s.id)}">${esc(s.id)} - ${esc(s.name)}</option>`).join('')}</select></div>
+      <div><label class="lb">คุณลักษณะอันพึงประสงค์ (Gem)</label><select id="ql-gem">${GEMS.map(g => `<option value="${g.id}">${g.id}. ${g.icon} ${esc(g.name)}</option>`).join('')}</select></div>
+      <div><label class="lb">หมายเหตุ (ไม่บังคับ)</label><input type="text" id="ql-note" maxlength="100" placeholder="เช่น ช่วยเพื่อนเก็บของ"></div>
+    </div>
+    <button class="btn btn-primary" data-act="t-quick">✅ บันทึก & ปลดล็อกอัญมณีทันที</button></div>`;
+
+  /* ----- ปพ.5 ----- */
+  const rows = h.students.map(s => ({ s, lv: GEMS.map(g => levelOf(s.gemCounts[g.id])), res: null }));
+  rows.forEach(r => r.res = pp5Overall(r.lv));
+  $('t-tab-pp5').innerHTML = `<div class="row between" style="margin-bottom:10px">
+      <span class="muted">ระดับ: <span class="lv lv3">3</span> ดีเยี่ยม <span class="lv lv2">2</span> ดี <span class="lv lv1">1</span> ผ่าน <span class="lv lv0">0</span> ยังไม่มีหลักฐาน</span>
+      <div class="row"><button class="btn btn-sm btn-outline" data-act="t-export" data-id="csv">📥 CSV</button><button class="btn btn-sm btn-success" data-act="t-export" data-id="xlsx">📊 Excel</button></div></div>
+    <div class="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th>${GEMS.map(g => `<th class="c" title="${esc(g.name)}">${g.id}.${esc(g.short)}</th>`).join('')}<th>สรุป ปพ.5</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${esc(r.s.id)}</td><td style="font-weight:600">${esc(r.s.name)}</td>${r.lv.map((l, i) => `<td class="c"><span class="lv lv${l}" title="หลักฐาน ${r.s.gemCounts[i + 1] || 0} ครั้ง">${l}</span></td>`).join('')}<td style="font-weight:700;color:${r.res.color}">${r.res.label}</td></tr>`).join('')}</tbody></table></div>
+    <p class="tiny" style="margin-top:8px">* ระบบแปลงจำนวนหลักฐานที่อนุมัติแล้ว (≥${CFG.LEVEL_THRESHOLDS[0]}=ผ่าน, ≥${CFG.LEVEL_THRESHOLDS[1]}=ดี, ≥${CFG.LEVEL_THRESHOLDS[2]}=ดีเยี่ยม) และสรุปตามเกณฑ์การตัดสินคุณลักษณะฯ ของหลักสูตรแกนกลาง — เป็นข้อมูลประกอบ ครูเป็นผู้ยืนยันผลขั้นสุดท้าย</p>`;
+  T.pp5Rows = rows;
+
+  /* ----- นักเรียน & ความยินยอม ----- */
+  $('t-tab-students').innerHTML = `<div class="notice notice-info" style="margin-bottom:10px"><span>📝</span><span>บันทึกความยินยอมเมื่อได้รับแบบฟอร์มกระดาษจากผู้ปกครอง (ผู้ปกครองกดยินยอมเองผ่านระบบได้เช่นกัน) • ถอนความยินยอม = ลบรูปของนักเรียนคนนั้นทันที</span></div>
+    <div class="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th><th>ชื่อเล่น</th><th class="c">💎</th><th class="c">⚡ PT</th><th class="c">ยินยอม PDPA</th></tr></thead>
+    <tbody>${h.students.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.nickname)}</td><td class="c">${gemsUnlocked(s.gemCounts)}/8</td><td class="c">${fmt(s.pts)}</td>
+      <td class="c"><button class="switch ${s.consent ? 'on' : ''}" data-act="t-consent" data-id="${esc(s.id)}" data-on="${s.consent ? 1 : 0}" aria-label="สลับความยินยอม"></button></td></tr>`).join('')}</tbody></table></div>`;
+}
+/* โหลดรูปในคิวทีละไม่เกิน 3 รูปพร้อมกัน (รูปอยู่ใน Drive แบบ Private จึงต้องขอผ่าน GAS) */
+async function loadQueueImages(){
+  const todo = T.home.queue.filter(x => x.hasImage).slice(0, 30);
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length){
+      const x = todo[i++];
+      try {
+        const url = T.imgCache[x.id] || (await api('getSubmissionImage', { subId: x.id }, { quiet: true })).dataUrl;
+        T.imgCache[x.id] = url;
+        const box = document.querySelector(`#rv-${CSS.escape(x.id)} .rv-img`);
+        if (box && url) box.innerHTML = `<img src="${url}" alt="รูปภารกิจ">`;
+      } catch {}
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+}
+async function reviewOne(id, approve, comment){
+  const ok = await safe(() => api('reviewSubmission', { subId: id, approve, comment: comment || '' }));
+  if (ok === undefined) return;
+  T.home.queue = T.home.queue.filter(x => x.id !== id);
+  toast(approve ? '✅ อนุมัติแล้ว! อัปเดตโล่และ ปพ.5' : '↩️ ส่งกลับให้นักเรียนแล้ว');
+  await loadTeacher();
+}
+/* แปลงจำนวนหลักฐาน → ระดับ 0–3 */
+function levelOf(count){
+  const t = CFG.LEVEL_THRESHOLDS, c = Number(count || 0);
+  return c >= t[2] ? 3 : c >= t[1] ? 2 : c >= t[0] ? 1 : 0;
+}
+/* สรุปผลรวม 8 คุณลักษณะตามเกณฑ์ ปพ.5:
+   ดีเยี่ยม = ดีเยี่ยม 5–8 ข้อ และไม่มีข้อใดต่ำกว่าดี
+   ดี      = ไม่มีข้อใดต่ำกว่าดี (ดีเยี่ยม 1–4 ข้อ หรือ ดีทั้ง 8) หรือ ดีเยี่ยม 4 ข้อและไม่มีข้อใดต่ำกว่าผ่าน
+   ผ่าน    = ไม่มีข้อใดไม่ผ่าน
+   ถ้ายังมีข้อที่ไม่มีหลักฐาน → “ยังเก็บหลักฐานไม่ครบ” (ปลายภาคครูพิจารณาตัดสิน) */
+function pp5Overall(lv){
+  const n3 = lv.filter(l => l === 3).length, min = Math.min(...lv);
+  if (min === 0) return { code: 0, label: 'ยังเก็บหลักฐานไม่ครบ', color: '#94a3b8' };
+  if (n3 >= 5 && min >= 2) return { code: 3, label: 'ดีเยี่ยม (3)', color: '#059669' };
+  if (min >= 2 || n3 >= 4) return { code: 2, label: 'ดี (2)', color: '#2563eb' };
+  return { code: 1, label: 'ผ่าน (1)', color: '#d97706' };
+}
+async function exportPP5(kind){
+  const head = ['รหัสนักเรียน', 'ชื่อ-สกุล', ...GEMS.map(g => `${g.id}.${g.name}`), 'สรุปผล ปพ.5'];
+  const body = T.pp5Rows.map(r => [r.s.id, r.s.name, ...r.lv, r.res.label]);
+  const name = `BuffShield_ปพ5_${T.home.classRoom.replace(/[\\/]/g, '-')}_${todayKey()}`;
+  if (kind === 'xlsx'){
+    try {
+      loading(true); await loadScript(CFG.XLSX_URL);
+      const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
+      ws['!cols'] = [{ wch: 12 }, { wch: 28 }, ...GEMS.map(() => ({ wch: 10 })), { wch: 22 }];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'ปพ5');
+      XLSX.writeFile(wb, name + '.xlsx'); toast('📊 ดาวน์โหลด Excel แล้ว'); return;
+    } catch { toast('โหลดตัวสร้าง Excel ไม่ได้ จะดาวน์โหลดเป็น CSV แทน'); }
+    finally { loading(false); }
+  }
+  const csvCell = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const csv = '﻿' + [head, ...body].map(r => r.map(csvCell).join(',')).join('\r\n');   // BOM ให้ Excel อ่านภาษาไทยถูก
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('📥 ดาวน์โหลด CSV แล้ว');
+}
+
+/* =============================================================================
+   13) โหมด สพฐ. ส่วนกลาง (Dashboard 4 ระดับ + คลังภารกิจ)
+   ============================================================================= */
+const O = { dash: null, f: { region: 'all', area: 'all', school: 'all' }, quests: [], gemFilter: 'all' };
+function isPsy(){ return App.hubSession && App.hubSession.user && App.hubSession.user.hubRole === 'psychologist'; }
+async function loadObec(){
+  const u = App.hubSession.user;
+  $('o-role').textContent = (u.hubRole === 'psychologist' ? '🧠 ' : '🏛️ ') + u.name;
+  $('o-sub').textContent = App.hubDemo ? 'โหมดสาธิต — ข้อมูลสมมติ' : 'ข้อมูลสถิติรวม (Anonymized) Sync จาก School Node ทุกเที่ยงคืน';
+  await loadDash();
+}
+async function loadDash(){
+  const data = await safe(() => api('hubDashboard', O.f, { hub: true }));
+  if (!data) return;
+  O.dash = data; renderFilters(); renderDash();
+}
+function renderFilters(){
+  const F = O.dash.filters, f = O.f;
+  const opt = (v, t, sel) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`;
+  $('f-region').innerHTML = opt('all', 'ทุกภูมิภาค', f.region) + F.regions.map(r => opt(r.id, r.name, f.region)).join('');
+  const areas = F.areas.filter(a => f.region === 'all' || a.region === f.region);
+  $('f-area').innerHTML = opt('all', `ทุก สพท. (${areas.length})`, f.area) + areas.map(a => opt(a.id, a.name, f.area)).join('');
+  const schools = F.schools.filter(s => (f.region === 'all' || s.region === f.region) && (f.area === 'all' || s.area === f.area));
+  // เรียงตามชื่อ (ก-ฮ) เท่านั้น — ไม่เรียงตามคะแนน เพื่อไม่ให้เกิดการจัดอันดับ
+  schools.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  $('f-school').innerHTML = opt('all', `ทุกโรงเรียน (${schools.length})`, f.school) + schools.map(s => opt(s.dmc, s.name, f.school)).join('');
+}
+function onFilter(level, value){
+  O.f[level] = value;
+  if (level === 'region'){ O.f.area = 'all'; O.f.school = 'all'; }
+  if (level === 'area') O.f.school = 'all';
+  loadDash();
+}
+function renderDash(){
+  const d = O.dash, t = d.totals;
+  if (d.suppressed){
+    $('o-dash-body').innerHTML = `<div class="kpis"><div class="kpi"><div class="l">🏫 โรงเรียน</div><div class="v">${fmt(t.schools)}</div></div></div>
+      <div class="notice notice-warn"><span>🔒</span><span><b>ซ่อนตัวเลขเพื่อคุ้มครองข้อมูลส่วนบุคคล</b> — กลุ่มนี้มีนักเรียนใช้งานน้อยกว่า 10 คน ตัวเลขอาจระบุตัวเด็กได้ กรุณาดูในระดับที่กว้างขึ้น</span></div>`;
+    return;
+  }
+  const totalGems = GEMS.reduce((a, g) => a + d.gems[g.id], 0);
+  const maxGem = Math.max(1, ...GEMS.map(g => d.gems[g.id]));
+  const sumQ = d.core + d.local || 1, coreP = Math.round(d.core / sumQ * 100);
+  const maxT = Math.max(1, ...d.trend.map(x => x.submissions));
+  const weakest = [...GEMS].sort((a, b) => d.gems[a.id] - d.gems[b.id])[0];
+  $('o-dash-body').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="l">🏫 โรงเรียนที่เข้าร่วม</div><div class="v">${fmt(t.schools)}</div></div>
+      <div class="kpi"><div class="l">🧒 นักเรียนใช้งานจริง</div><div class="v">${fmt(t.active)}</div><div class="tiny">จากที่ลงทะเบียน ${fmt(t.students)} คน</div></div>
+      <div class="kpi"><div class="l">💎 อัญมณีที่ปลดล็อกรวม</div><div class="v">${fmt(totalGems)}</div></div>
+      <div class="kpi"><div class="l">👨‍👩‍👧 ผู้ปกครองมีส่วนร่วม</div><div class="v">${(t.parentRate * 100).toFixed(1)}%</div><div class="tiny">ยินยอม PDPA ${(t.consentRate * 100).toFixed(1)}%</div></div>
+    </div>
+    <div class="charts">
+      <div class="glass pad" style="background:rgba(255,255,255,.9)">
+        <h3 style="margin-bottom:12px">💎 การปลดล็อกอัญมณีแยกตามคุณลักษณะ 8 ประการ</h3>
+        ${GEMS.map(g => `<div class="bar-row"><div class="bar-label">${g.icon} ${esc(g.name)}</div><div class="bar-track"><div class="bar-fill" style="width:${d.gems[g.id] / maxGem * 100}%;background:${g.color}"></div></div><div class="bar-val">${fmt(d.gems[g.id])}</div></div>`).join('')}
+        <div class="notice notice-info" style="margin-top:10px"><span>💡</span><span>ด้านที่ควรเสริมภารกิจเพิ่ม: <b>${weakest.icon} ${esc(weakest.name)}</b> (ใช้ออกแบบภารกิจกลางรอบถัดไป ไม่ใช่เพื่อเปรียบเทียบโรงเรียน)</span></div>
+      </div>
+      <div class="stack">
+        <div class="glass pad" style="background:rgba(255,255,255,.9)">
+          <h3 style="margin-bottom:12px">🧩 ภารกิจหลัก vs บ้านเรา/ศาสนา</h3>
+          <div class="row between" style="font-size:.84rem;font-weight:700"><span>⭐ ภารกิจหลัก สพฐ.</span><span>${coreP}% (${fmt(d.core)})</span></div>
+          <div class="bar-track" style="margin:4px 0 12px"><div class="bar-fill" style="width:${coreP}%;background:#2563eb"></div></div>
+          <div class="row between" style="font-size:.84rem;font-weight:700"><span>🏡 ภารกิจพื้นที่/ศาสนา</span><span>${100 - coreP}% (${fmt(d.local)})</span></div>
+          <div class="bar-track" style="margin-top:4px"><div class="bar-fill" style="width:${100 - coreP}%;background:#f59e0b"></div></div>
+        </div>
+        <div class="glass pad" style="background:rgba(255,255,255,.9)">
+          <h3 style="margin-bottom:8px">📅 ภารกิจที่ส่ง 14 วันล่าสุด</h3>
+          <svg viewBox="0 0 280 90" style="width:100%;height:auto" role="img" aria-label="กราฟแนวโน้ม">
+            ${d.trend.map((x, i) => { const hh = Math.max(2, x.submissions / maxT * 70); return `<rect x="${i * 20 + 2}" y="${78 - hh}" width="15" height="${hh}" rx="3" fill="#818cf8"><title>${esc(x.date)}: ${fmt(x.submissions)}</title></rect>`; }).join('')}
+            <line x1="0" y1="79" x2="280" y2="79" stroke="#cbd5e1"/>
+          </svg>
+          <div class="row between tiny"><span>${esc(d.trend[0].date)}</span><span>${esc(d.trend[d.trend.length - 1].date)}</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="tiny" style="margin-top:12px">🔄 Sync ล่าสุด: ${new Date(d.lastSync).toLocaleString('th-TH')} • ข้อมูลเป็นยอดรวมเท่านั้น ไม่มีชื่อหรือรูปนักเรียน</p>`;
+}
+async function loadBank(){
+  const data = await safe(() => api('hubQuests', {}, { hub: true }));
+  if (!data) return;
+  O.quests = data.quests; renderBank();
+}
+function renderBank(){
+  const psy = isPsy();
+  const list = O.quests.filter(q => O.gemFilter === 'all' || String(q.gemId) === O.gemFilter);
+  const nApp = O.quests.filter(q => q.status === 'Approved').length;
+  $('o-tab-bank').innerHTML = `<div class="qb-grid">
+    <div class="glass pad" style="background:rgba(255,255,255,.92)">
+      <h3 style="margin-bottom:10px">➕ เสนอภารกิจกลางใหม่</h3>
+      <div class="stack">
+        <input type="text" id="nq-title" maxlength="80" placeholder="ชื่อภารกิจ เช่น ฮีโร่ผู้ฟังใจดี">
+        <textarea id="nq-desc" rows="3" maxlength="200" placeholder="กติกาสั้น ๆ ภาษาเด็กประถม ทำได้จริงที่บ้าน/โรงเรียน"></textarea>
+        <div class="row"><select id="nq-gem" style="flex:1">${GEMS.map(g => `<option value="${g.id}">${g.id}. ${g.icon} ${esc(g.name)}</option>`).join('')}</select>
+          <input type="text" id="nq-icon" maxlength="4" placeholder="ไอคอน 🌟" style="width:90px"></div>
+        <div class="notice notice-info"><span>🧠</span><span>ภารกิจใหม่จะอยู่สถานะ <b>Draft</b> และจะถูกส่งลงโรงเรียนเมื่อนักจิตวิทยารับรอง (Approved) แล้วเท่านั้น</span></div>
+        <button class="btn btn-primary" data-act="o-add">🚀 ส่งเข้าคลังภารกิจกลาง</button>
+        <button class="btn btn-outline btn-sm" data-act="o-json">⬇️ ดาวน์โหลด Core_Quests (JSON)</button>
+      </div>
+    </div>
+    <div>
+      <div class="row between" style="margin-bottom:8px"><span class="muted">รับรองแล้ว ${nApp}/${O.quests.length} ภารกิจ ${psy ? '• คุณมีสิทธิ์รับรอง' : '• รอนักจิตวิทยารับรอง'}</span>
+        <select data-change="o-gemfilter" style="width:auto;padding:6px 10px;font-size:.8rem"><option value="all">ทุก Gem</option>${GEMS.map(g => `<option value="${g.id}" ${O.gemFilter === String(g.id) ? 'selected' : ''}>${g.icon} ${esc(g.short)}</option>`).join('')}</select></div>
+      <div class="table-wrap"><table><thead><tr><th>ภารกิจ</th><th>Gem</th><th>สถานะนักจิตวิทยา</th></tr></thead><tbody>
+      ${list.map(q => { const g = gemById(q.gemId), ok = q.status === 'Approved'; return `<tr>
+        <td style="white-space:normal;min-width:220px"><b>${esc(q.icon || '')} ${esc(q.title)}</b><div class="tiny">${esc(q.desc)}</div><div class="tiny">${esc(q.id)}</div></td>
+        <td><span class="tag" style="background:${g.bg};color:${g.color}">${g.icon} ${esc(g.short)}</span></td>
+        <td>${psy ? `<button class="btn btn-sm ${ok ? 'btn-success' : 'btn-warning'}" data-act="o-status" data-id="${esc(q.id)}" data-to="${ok ? 'Draft' : 'Approved'}">${ok ? '✅ Approved' : '📝 Draft → รับรอง'}</button>`
+               : `<span class="tag ${ok ? 'tag-done' : 'tag-draft'}">${ok ? '✅ Approved' : '📝 Draft'}</span>`}</td></tr>`; }).join('')}
+      </tbody></table></div>
+    </div></div>`;
+}
+
+/* =============================================================================
+   14) เข้าสู่บทบาท + ตัวจัดการเหตุการณ์ (Event Delegation)
+   ============================================================================= */
+async function enterRole(role){
+  viewRole = role; $('btn-logout').hidden = false;
+  if (role === 'student'){ show('scr-student'); switchStTab('shield'); await loadStudent(false); }
+  else if (role === 'parent'){ show('scr-parent'); await loadParent(); }
+  else if (role === 'teacher'){ show('scr-teacher'); switchTTab('queue'); await loadTeacher(); }
+  else if (role === 'obec'){ show('scr-obec'); switchOTab('dash'); await loadObec(); }
+}
+function goLogin(role){
+  if (role === 'obec' && App.hubSession) return enterRole('obec');
+  if (role !== 'obec' && App.session && App.session.role === role) return enterRole(role);
+  if (role === 'student'){ show('scr-login-student'); setStLoginTab('qr'); }
+  else openAdultLogin(role);
+}
+function setStLoginTab(t){
+  document.querySelectorAll('#scr-login-student .seg button').forEach(b => b.classList.toggle('on', b.dataset.id === t));
+  $('st-login-qr').hidden = t !== 'qr'; $('st-login-pic').hidden = t !== 'pic';
+  if (t === 'pic'){ QR.stop(); startPicLogin(); }
+}
+function switchOTab(t){
+  ['dash', 'bank'].forEach(x => $('o-tab-' + x).hidden = x !== t);
+  document.querySelectorAll('#scr-obec .tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === t));
+  if (t === 'bank') loadBank();
+}
+function openConnect(){
+  $('mg-card').innerHTML = `<h3>⚙️ เชื่อมต่อระบบ</h3>
+    <p class="muted" style="margin:6px 0 12px">วาง URL ของ Web App (Google Apps Script) ที่ลงท้ายด้วย <code>/exec</code> — สำหรับครู ICT ตั้งค่าครั้งเดียวต่อเครื่อง</p>
+    <label class="lb">URL โรงเรียน (School Node)</label><input type="url" id="cn-api" value="${esc(App.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec">
+    <label class="lb" style="margin-top:10px">URL ส่วนกลาง สพฐ. (ไม่บังคับ)</label><input type="url" id="cn-hub" value="${esc(App.hubUrl)}" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="row" style="justify-content:space-between;margin-top:16px">
+      <button class="btn btn-ghost btn-sm" id="cn-demo">🎮 ล้างข้อมูลสาธิต</button>
+      <div class="row"><button class="btn btn-outline" id="cn-cancel">ปิด</button><button class="btn btn-primary" id="cn-save">บันทึก</button></div>
+    </div>`;
+  openModal('modal-generic');
+  $('cn-cancel').onclick = () => closeModal('modal-generic');
+  $('cn-demo').onclick = () => { Mock.reset(); closeModal('modal-generic'); toast('รีเซ็ตข้อมูลสาธิตแล้ว'); };
+  $('cn-save').onclick = () => {
+    const a = $('cn-api').value.trim(), h = $('cn-hub').value.trim();
+    if ((a && !validEndpoint(a)) || (h && !validEndpoint(h))){ toast('URL ต้องขึ้นต้นด้วย https://'); return; }
+    a ? Store.set('bs_api', a) : Store.del('bs_api'); h ? Store.set('bs_hub', h) : Store.del('bs_hub');
+    Store.del('bs_session'); Store.del('bs_hub_session');
+    location.href = location.pathname;   // โหลดใหม่ด้วยค่าที่บันทึก
+  };
+}
+
+/* ตารางคำสั่งของปุ่มทั้งหมด (data-act) */
+const ACTIONS = {
+  'logout': () => logout(),
+  'go-landing': () => goLanding(),
+  'go-login': el => goLogin(el.dataset.id),
+  'open-connect': () => openConnect(),
+  'st-login-tab': el => setStLoginTab(el.dataset.id),
+  'scan-start': () => QR.start(),
+  'scan-stop': () => QR.stop(),
+  'qr-manual': () => loginStudentQR($('qr-manual').value),
+  'pic-class': el => picPickClass(el.dataset.id),
+  'pic-student': el => picPickStudent(el.dataset.id),
+  'pic-pick': el => picPick(el.dataset.id),
+  'pic-back': el => { if (el.dataset.id === '1') startPicLogin(); else { $('pic-step3').hidden = true; $('pic-step2').hidden = false; } },
+  'key': el => pressKey(el.dataset.id),
+  'line-login': () => lineLogin(Adult.role),
+  /* นักเรียน */
+  'st-tab': el => switchStTab(el.dataset.id),
+  'gem': el => { const g = gemById(el.dataset.id), c = St.home.gemCounts[g.id] || 0;
+    if (c) toast(`💎 ${g.name} — ปลดล็อกแล้ว ${c} ครั้ง`); else { switchStTab('quests'); renderQuests(g.id); toast(`🎯 ทำภารกิจด้าน “${g.name}” เพื่อปลดล็อก!`); } },
+  'quest-open': el => openSubmit(el.dataset.id),
+  'buff': el => tapBuff(el.dataset.id, el.dataset.kind),
+  'av-char': el => { St.avatarDraft.charId = el.dataset.id; renderAvatarStudio(); },
+  'av-skin': () => { St.avatarDraft.skinIdx = (St.avatarDraft.skinIdx + 1) % SKIN.length; renderAvatarStudio(); },
+  'av-hair': () => { St.avatarDraft.hairIdx = (St.avatarDraft.hairIdx + 1) % HAIR.length; renderAvatarStudio(); },
+  'av-armor': el => { const a = ARMOR.find(x => x.id === el.dataset.id);
+    if (gemsUnlocked(St.home.gemCounts) < a.req) return toast(`🔒 สะสมให้ครบ ${a.req} อัญมณีก่อนนะ`);
+    const eq = St.avatarDraft.equipped, i = eq.indexOf(a.id); i > -1 ? eq.splice(i, 1) : eq.push(a.id); renderAvatarStudio(); },
+  'av-save': async () => { const d = await safe(() => api('saveAvatar', St.avatarDraft));
+    if (d){ St.home.student.avatar = d.avatar; St.avatarDraft = clone(d.avatar); $('st-mini-av').innerHTML = avatarSVG(d.avatar, 46); toast('💾 บันทึก Avatar แล้ว!'); } },
+  'ms-emoji': el => { St.emoji = el.dataset.id; document.querySelectorAll('#ms-emoji button').forEach(b => b.classList.toggle('on', b === el)); },
+  'ms-vm': el => setVM(el.dataset.id),
+  'ms-send': () => sendSubmit(),
+  'modal-close': el => closeModal(el.dataset.id),
+  /* ผู้ปกครอง */
+  'p-consent': async el => { const to = el.dataset.on !== '1';
+    if (!to && !(await ask('ถอนความยินยอม?', 'รูปผลงานทั้งหมดของบุตรหลานในระบบจะถูก <b>ลบทันที</b> และส่งรูปไม่ได้จนกว่าจะยินยอมใหม่', 'ถอนความยินยอม', 'btn-danger'))) return;
+    if ((await safe(() => api('setConsent', { studentId: el.dataset.id, consent: to }))) !== undefined){ toast(to ? '✅ บันทึกความยินยอมแล้ว' : '🗑️ ถอนความยินยอมและลบรูปแล้ว'); loadParent(); } },
+  'p-confirm': async el => { const ok = el.dataset.ok === '1';
+    if ((await safe(() => api('parentConfirm', { subId: el.dataset.id, approve: ok }))) !== undefined){ toast(ok ? '🎉 ยืนยันแล้ว ลูกได้อัญมณี!' : '↩️ แจ้งให้ลองใหม่แล้ว'); loadParent(); } },
+  /* ครู */
+  't-tab': el => switchTTab(el.dataset.id),
+  't-refresh': () => loadTeacher(),
+  't-approve': el => reviewOne(el.dataset.id, true),
+  't-return-open': el => { const c = $('rc-' + el.dataset.id); if (c) c.hidden = !c.hidden; },
+  't-return': el => reviewOne(el.dataset.id, false, el.dataset.reason),
+  't-bulk': async () => { const ids = T.home.queue.map(x => x.id);
+    if (!(await ask('อนุมัติทั้งหมด?', `อนุมัติ ${ids.length} รายการในคิวพร้อมกัน`, 'อนุมัติทั้งหมด', 'btn-success'))) return;
+    const d = await safe(() => api('reviewBulk', { subIds: ids })); if (d){ toast(`✅ อนุมัติ ${d.approved} รายการแล้ว`); loadTeacher(); } },
+  't-zoom': el => { const url = T.imgCache[el.dataset.id]; if (!url) return;
+    $('mg-card').innerHTML = `<img src="${url}" style="width:100%;border-radius:14px" alt="รูปภารกิจ"><button class="btn btn-outline btn-block" style="margin-top:10px" id="mg-x">ปิด</button>`;
+    openModal('modal-generic'); $('mg-x').onclick = () => closeModal('modal-generic'); },
+  't-quick': async () => { const d = await safe(() => api('quickLog', { studentId: $('ql-student').value, gemId: Number($('ql-gem').value), note: $('ql-note').value.trim() }));
+    if (d){ toast('⚡ บันทึกด่วนสำเร็จ! อัปเดตโล่และ ปพ.5 แล้ว'); await loadTeacher(); switchTTab('quick'); } },
+  't-export': el => exportPP5(el.dataset.id),
+  't-consent': async el => { const to = el.dataset.on !== '1';
+    if (!to && !(await ask('ถอนความยินยอม?', 'รูปทั้งหมดของนักเรียนคนนี้จะถูกลบทันที', 'ถอนความยินยอม', 'btn-danger'))) return;
+    if ((await safe(() => api('setConsent', { studentId: el.dataset.id, consent: to }))) !== undefined){ toast('บันทึกแล้ว'); await loadTeacher(); switchTTab('students'); } },
+  /* สพฐ. */
+  'o-tab': el => switchOTab(el.dataset.id),
+  'o-add': async () => { const quest = { title: $('nq-title').value.trim(), desc: $('nq-desc').value.trim(), gemId: Number($('nq-gem').value), icon: $('nq-icon').value.trim() };
+    if (!quest.title) return toast('⚠️ กรุณากรอกชื่อภารกิจ');
+    const d = await safe(() => api('hubSaveQuest', { quest }, { hub: true })); if (d){ toast('📝 เพิ่มเป็น Draft แล้ว รอนักจิตวิทยารับรอง'); loadBank(); } },
+  'o-status': async el => { const d = await safe(() => api('hubSetQuestStatus', { id: el.dataset.id, status: el.dataset.to }, { hub: true }));
+    if (d){ toast(`🧠 ${d.quest.title} → ${d.quest.status}`); loadBank(); } },
+  'o-json': () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(O.quests.filter(q => q.status === 'Approved'), null, 2)], { type: 'application/json' }));
+    a.download = 'Core_Quests_' + todayKey() + '.json'; a.click(); }
+};
+const CHANGES = {
+  'quest-filter': () => renderQuests(),
+  'ms-file': el => onPhotoPicked(el.files && el.files[0]),
+  'o-filter': el => onFilter(el.dataset.id, el.value),
+  'o-gemfilter': el => { O.gemFilter = el.value; renderBank(); }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const fn = ACTIONS[el.dataset.act]; if (fn){ e.preventDefault(); fn(el, e); }
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-change]'); if (!el) return;
+  const fn = CHANGES[el.dataset.change]; if (fn) fn(el, e);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'qr-manual') loginStudentQR(e.target.value);
+  if (e.key === 'Escape') document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+  // พิมพ์ PIN ด้วยคีย์บอร์ดได้ (สะดวกบนคอมพิวเตอร์ครู)
+  if ($('scr-login-adult').classList.contains('active') && e.target.id !== 'adult-id'){
+    if (/^\d$/.test(e.key)) pressKey(e.key); else if (e.key === 'Backspace') pressKey('⌫');
+  }
+});
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'modal-generic') m.classList.remove('open'); }));
+document.addEventListener('visibilitychange', () => { if (document.hidden) QR.stop(); });
+
+/* =============================================================================
+   15) เริ่มต้นระบบ (Boot)
+   ============================================================================= */
+async function loadSchoolInfo(){
+  const info = await api('ping', {}, { quiet: true });
+  App.school = info.school; if (!App.liffId && info.liffId) App.liffId = info.liffId;
+  renderEnvBadges();
+}
+async function boot(){
+  // เปิดจากลิงก์ LINE (https://liff.line.me/<ID>/?api=...) — รอบแรกเป็น "URL หลัก" ที่มี liff.state
+  // ต้องเรียก liff.init() ก่อน แล้ว SDK จะพาไปยัง URL รองที่มี ?api=...&mode=... ให้เอง
+  if (Q.has('liff.state') && Q.get('liff')){
+    App.liffId = Q.get('liff');
+    try { await initLiff(); } catch {}
+    await sleep(1500);
+    if (new URLSearchParams(location.search).has('liff.state')) $('boot-msg').textContent = 'กำลังเปิดผ่าน LINE…';
+  }
+  readUrlConfig(); renderKeypad(); renderEnvBadges(); restoreSessions();
+  try { await loadSchoolInfo(); }
+  catch (e) {
+    $('boot-msg').innerHTML = `⚠️ ${esc(e.message)}<br><br><button class="btn btn-primary" onclick="location.reload()">🔄 ลองใหม่</button> <button class="btn btn-outline" id="boot-cfg">⚙️ ตั้งค่า</button>`;
+    $('boot-cfg').onclick = openConnect; return;
+  }
+  // 1) ลิงก์จากบัตร QR (?qr=TOKEN)
+  const qr = Q.get('qr');
+  if (qr){ cleanUrlParam('qr'); show('scr-login-student'); await loginStudentQR(qr); if (viewRole) return; }
+  // 2) กลับมาจากหน้า LINE Login
+  const pendingRole = SStore.get('bs_liff_role');
+  if (pendingRole){
+    SStore.del('bs_liff_role');
+    try { if (await initLiff() && liff.isLoggedIn()){ await finishLine(pendingRole); if (viewRole) return; } } catch (e) { toast('⚠️ LINE: ' + e.message); }
+  }
+  // 3) มีการเข้าสู่ระบบค้างอยู่
+  const mode = Q.get('mode');
+  if (mode === 'obec' && App.hubSession) return enterRole('obec');
+  if (App.session && (!mode || mode === App.session.role)) return enterRole(App.session.role);
+  // 4) เปิดหน้าล็อกอินตามโหมดที่ระบุใน URL
+  if (mode && ROLE_LABEL[mode]) return goLogin(mode);
+  goLanding();
+}
+boot();
+</script>
+</body>
+</html>
